@@ -50,18 +50,17 @@ try {
   assert.match(await page.locator("body").innerText(), /Open anomalies\s*0/);
 
   await page.getByRole("tab", { name: "Shifts & Assignments", exact: true }).click();
-  await page.getByRole("button", { name: "Edit", exact: true }).first().click();
-  await page.getByLabel("name", { exact: true }).first().fill("Day Shift Live Updated");
+  const shiftFormSection = page.getByRole("heading", { name: "Create shift", exact: true }).locator("xpath=ancestor::section[1]");
+  const shiftCatalogSection = page.locator("section").filter({ has: page.getByRole("heading", { name: "Shift catalog", exact: true }) });
+  await shiftCatalogSection.getByRole("button", { name: "Edit", exact: true }).first().click();
+  await shiftFormSection.getByLabel("name", { exact: true }).fill("Day Shift Live Updated");
   await page.getByRole("button", { name: "Update shift", exact: true }).click();
   await page.getByText("DAY · Day Shift Live Updated · 09:00:00–17:00:00 · Active", { exact: false }).waitFor({ state: "visible", timeout: 15000 });
   assert.match(await page.locator("body").innerText(), /DAY · Day Shift Live Updated/);
 
-  const shiftCatalog = page
-    .locator("section")
-    .filter({ has: page.getByRole("heading", { name: "Shift catalog", exact: true }) });
-  await shiftCatalog.locator("select").first().selectOption("p0-11-live-shift");
-  await page.getByRole("button", { name: "Edit", exact: true }).nth(1).click();
-  await page.getByLabel("name", { exact: true }).nth(1).fill("Lunch break Live Updated");
+  await shiftCatalogSection.locator("select").first().selectOption("p0-11-live-shift");
+  await shiftCatalogSection.getByRole("button", { name: "Edit", exact: true }).nth(1).click();
+  await shiftCatalogSection.getByLabel("name", { exact: true }).fill("Lunch break Live Updated");
   await page.getByRole("button", { name: "Update break rule", exact: true }).click();
   await page.getByText("Lunch break Live Updated", { exact: false }).waitFor();
 
@@ -69,8 +68,14 @@ try {
   await assignmentSection.locator("select").first().selectOption("department");
   await assignmentSection.getByLabel("Department", { exact: true }).fill("Production");
   await assignmentSection.locator("select").nth(1).selectOption("p0-11-live-shift");
-  await page.getByRole("button", { name: "Assign shift", exact: true }).click();
-  await page.getByText("department · Production", { exact: false }).waitFor();
+  const assignmentResponsePromise = page.waitForResponse(response =>
+    response.url().includes("/api/v1/hr/shift-assignments") && response.request().method() === "POST",
+  { timeout: 15000 });
+  await assignmentSection.getByRole("button", { name: "Assign shift", exact: true }).click();
+  const assignmentResponse = await assignmentResponsePromise;
+  const assignmentResponseBody = await assignmentResponse.text();
+  assert.equal(assignmentResponse.status(), 201, "Shift assignment POST failed: " + assignmentResponseBody);
+  await page.getByText("department · Production", { exact: false }).waitFor({ state: "visible", timeout: 15000 });
 
   process.stdout.write("P0.1-11 LIVE API acceptance passed: login, roster, summary/events, corrections, daily/monthly reports, supervisor view, shift/break edits, and department assignment.\n");
 } catch (error) {
