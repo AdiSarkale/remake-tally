@@ -79,15 +79,15 @@ All runs below target commit `c4f22a893d81ae46574bde2f2726c7c6570dcfca`.
 
 | Workflow | Run | Status at ledger creation | Link |
 |---|---:|---|---|
-| Minitally CI (push) | #1032 / 46410938886 | IN PROGRESS | [GitHub Actions](https://github.com/AdiSarkale/remake-tally/actions/runs/46410938886) |
-| Minitally CI (pull request) | #1033 / 46410947988 | IN PROGRESS | [GitHub Actions](https://github.com/AdiSarkale/remake-tally/actions/runs/46410947988) |
-| Backend Tests (push) | #1782 / 46410938922 | IN PROGRESS | [GitHub Actions](https://github.com/AdiSarkale/remake-tally/actions/runs/46410938922) |
-| Backend Tests (pull request) | #1783 / 46410947759 | IN PROGRESS | [GitHub Actions](https://github.com/AdiSarkale/remake-tally/actions/runs/46410947759) |
-| Backend tenant isolation (pull request) | #946 / 46410948074 | IN PROGRESS | [GitHub Actions](https://github.com/AdiSarkale/remake-tally/actions/runs/46410948074) |
+| Minitally CI (push) | #1032 / 46410938886 | PASS | [GitHub Actions](https://github.com/AdiSarkale/remake-tally/actions/runs/46410938886) |
+| Minitally CI (pull request) | #1033 / 46410947988 | PASS | [GitHub Actions](https://github.com/AdiSarkale/remake-tally/actions/runs/46410947988) |
+| Backend Tests (push) | #1782 / 46410938922 | PASS | [GitHub Actions](https://github.com/AdiSarkale/remake-tally/actions/runs/46410938922) |
+| Backend Tests (pull request) | #1783 / 46410947759 | PASS | [GitHub Actions](https://github.com/AdiSarkale/remake-tally/actions/runs/46410947759) |
+| Backend tenant isolation (pull request) | #946 / 46410948074 | PASS | [GitHub Actions](https://github.com/AdiSarkale/remake-tally/actions/runs/46410948074) |
 
 The push and pull-request runs are duplicate triggers for the same commit. Use the pull-request run as the primary review record and retain the push run as trigger history.
 
-**Verification rule:** do not mark the correction CI-verified until the relevant Minitally CI run completes and its live HR API acceptance step passes. If any run fails, record the exact failed job, step, error and commit, fix the underlying cause, then append a new entry.
+**Verification result:** the correction is CI-verified on code commit `c4f22a893d81ae46574bde2f2726c7c6570dcfca`. Both full Minitally CI triggers completed successfully, including the live HR API acceptance step. The separate Backend Tests and Backend tenant-isolation runs also passed.
 
 ## 7. Ongoing entry template
 
@@ -114,6 +114,46 @@ Append one row per meaningful code change and one result entry for each verifica
 - A code change made after a passing run requires a new relevant CI run before that change can be called verified.
 - This ledger does not authorize merging PR #27 or merging the branch into `main`.
 
-## 9. Current verdict
+## 9. Verification outcome — 30 November 2026
 
-**Pending fresh CI.** The failing acceptance fixture was corrected in commit `c4f22a8`. The verification runs for that commit had started but were still running when this version of the ledger was written. No passing result is claimed here.
+<badge>Verified on code commit `c4f22a8`</badge>
+
+### Full Minitally CI — PASS
+
+Primary review run: [Minitally CI #1033 / 46410947988](https://github.com/AdiSarkale/remake-tally/actions/runs/46410947988). The duplicate push run [#1032 / 46410938886](https://github.com/AdiSarkale/remake-tally/actions/runs/46410938886) also passed.
+
+| Check | Result / evidence |
+|---|---|
+| Backend pytest | **211 passed, 5 skipped, 7 warnings** (61.58 seconds) |
+| Backend compile | PASS — `python -m compileall -q backend/app` |
+| PostgreSQL client compatibility | PASS |
+| Control-plane migrations | PASS |
+| Tenant migrations | PASS |
+| PostgreSQL tenant provisioning lifecycle | PASS |
+| Frontend TypeScript typecheck | PASS |
+| Frontend production build | PASS |
+| Playwright mock-API browser smoke | PASS — Operator self-service, HR workflows, Admin access control and Finance ledger |
+| Playwright live HR API acceptance | PASS — login, roster, attendance summary/raw events, corrections, daily/monthly reports, supervisor view, shift/break edits and department assignment |
+
+The original failing operation now returned the expected successful response; the live test printed:
+
+```text
+P0.1-11 LIVE API acceptance passed: login, roster, summary/events, corrections,
+daily/monthly reports, supervisor view, shift/break edits, and department assignment.
+```
+
+### Independent workflows — PASS
+
+- [Backend Tests #1783 / 46410947759](https://github.com/AdiSarkale/remake-tally/actions/runs/46410947759): PASS (pull-request trigger).
+- [Backend Tests #1782 / 46410938922](https://github.com/AdiSarkale/remake-tally/actions/runs/46410938922): PASS (push trigger).
+- [Backend tenant isolation #946 / 46410948074](https://github.com/AdiSarkale/remake-tally/actions/runs/46410948074): PASS.
+
+### Non-blocking warnings
+
+The backend suite reported seven warnings, including Pydantic configuration deprecation, Python `crypt` deprecation from Passlib, ReportLab AST deprecation, FastAPI `on_event` deprecation, and `datetime.utcnow()` deprecation in the leave route. These did not fail CI and should be handled as separate cleanup work. GitHub also emitted a Node 20 action-runtime deprecation warning; this is not an application test failure.
+
+### Current verdict
+
+**PASS — the original repeated Minitally CI failure is fixed and verified on `c4f22a8`.** The code SHA tested by CI is `c4f22a893d81ae46574bde2f2726c7c6570dcfca`. This ledger was updated afterward in a documentation-only commit; no application code changed after the tested SHA.
+
+PR #27 remains open and unmerged. No merge to `main` has been performed.
