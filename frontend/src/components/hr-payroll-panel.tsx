@@ -170,7 +170,7 @@ export function PayrollPanel({ canEdit, username }: { canEdit: boolean; username
       const anchor = document.createElement("a");
       anchor.href = objectUrl;
       anchor.download = "minitally-attendance-template-" + year + "-" + String(month).padStart(2, "0") + ".xlsx";
-      document.body.appendChild(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(objectUrl);
+      document.body.appendChild(anchor); anchor.click(); anchor.remove(); window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
       toast.success("Attendance template downloaded");
     } catch (err) { fail(err); } finally { setBusy(false); }
   };
