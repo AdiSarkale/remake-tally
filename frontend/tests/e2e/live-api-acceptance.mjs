@@ -65,9 +65,10 @@ try {
   await page.getByRole("button", { name: "Update break rule", exact: true }).click();
   await page.getByText("Lunch break Live Updated", { exact: false }).waitFor();
 
-  await page.getByLabel("Assignment scope", { exact: true }).selectOption("department");
-  await page.getByLabel("Department", { exact: true }).fill("Production");
-  await page.getByLabel("Shift", { exact: true }).first().selectOption("p0-11-live-shift");
+  const assignmentSection = page.getByRole("heading", { name: "Create shift assignment", exact: true }).locator("xpath=ancestor::section[1]");
+  await assignmentSection.locator("select").first().selectOption("department");
+  await assignmentSection.getByLabel("Department", { exact: true }).fill("Production");
+  await assignmentSection.locator("select").nth(1).selectOption("p0-11-live-shift");
   await page.getByRole("button", { name: "Assign shift", exact: true }).click();
   await page.getByText("department · Production", { exact: false }).waitFor();
 
