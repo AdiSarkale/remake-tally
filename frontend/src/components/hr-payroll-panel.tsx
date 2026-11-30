@@ -283,7 +283,7 @@ export function PayrollPanel({ canEdit, username }: { canEdit: boolean; username
   const reversePayroll = async () => {
     if (!selectedRun) return;
     const reason = window.prompt("Enter the reason for reversing this payroll (minimum 10 characters):");
-    if (!reason?.trim()) return;
+    if (!reason?.trim() || reason.trim().length < 10) { if (reason !== null) toast.error("Reversal reason must be at least 10 characters"); return; }
     setBusy(true);
     try {
       await api.post("/hr/payroll/runs/" + selectedRun.id + "/reverse", { reason });
