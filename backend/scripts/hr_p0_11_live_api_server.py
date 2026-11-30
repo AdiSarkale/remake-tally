@@ -159,7 +159,7 @@ def seed() -> None:
         ))
 
     grants = [
-        ("employees", "read"), ("shifts", "read"), ("shifts", "write"),
+        ("employees", "read"), ("employees", "update"), ("shifts", "read"), ("shifts", "write"),
         ("shift_assignments", "read"), ("shift_assignments", "write"),
         ("shift_rosters", "read"), ("shift_rosters", "write"),
         ("attendance", "view"), ("attendance", "event_create"),
