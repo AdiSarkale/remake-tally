@@ -54,14 +54,26 @@ try {
   const shiftCatalogSection = page.locator("section").filter({ has: page.getByRole("heading", { name: "Shift catalog", exact: true }) });
   await shiftCatalogSection.getByRole("button", { name: "Edit", exact: true }).first().click();
   await shiftFormSection.getByLabel("name", { exact: true }).fill("Day Shift Live Updated");
-  await page.getByRole("button", { name: "Update shift", exact: true }).click();
+  const shiftUpdateResponsePromise = page.waitForResponse(response =>
+    response.url().includes("/api/v1/hr/shifts/p0-11-live-shift") && response.request().method() === "PUT",
+  { timeout: 15000 });
+  await shiftFormSection.getByRole("button", { name: "Update shift", exact: true }).click();
+  const shiftUpdateResponse = await shiftUpdateResponsePromise;
+  const shiftUpdateBody = await shiftUpdateResponse.text();
+  assert.equal(shiftUpdateResponse.status(), 200, "Shift update failed: " + shiftUpdateBody);
   await page.getByText("DAY · Day Shift Live Updated · 09:00:00–17:00:00 · Active", { exact: false }).waitFor({ state: "visible", timeout: 15000 });
   assert.match(await page.locator("body").innerText(), /DAY · Day Shift Live Updated/);
 
   await shiftCatalogSection.locator("select").first().selectOption("p0-11-live-shift");
   await shiftCatalogSection.getByRole("button", { name: "Edit", exact: true }).nth(1).click();
   await shiftCatalogSection.getByLabel("name", { exact: true }).fill("Lunch break Live Updated");
-  await page.getByRole("button", { name: "Update break rule", exact: true }).click();
+  const breakUpdateResponsePromise = page.waitForResponse(response =>
+    response.url().includes("/api/v1/hr/shifts/p0-11-live-shift/break-rules/p0-11-live-break") && response.request().method() === "PUT",
+  { timeout: 15000 });
+  await shiftCatalogSection.getByRole("button", { name: "Update break rule", exact: true }).click();
+  const breakUpdateResponse = await breakUpdateResponsePromise;
+  const breakUpdateBody = await breakUpdateResponse.text();
+  assert.equal(breakUpdateResponse.status(), 200, "Break rule update failed: " + breakUpdateBody);
   await page.getByText("Lunch break Live Updated", { exact: false }).waitFor();
 
   const assignmentSection = page.getByRole("heading", { name: "Create shift assignment", exact: true }).locator("xpath=ancestor::section[1]");
