@@ -169,9 +169,20 @@ def seed() -> None:
         ("attendance_corrections", "view"), ("attendance_corrections", "create"),
         ("attendance_corrections", "review"), ("overtime", "view"),
     ]
-    existing = {(g.feature, g.action) for g in db.query(models.RolePermissionGrant).filter_by(role="Admin", module="hr").all()}
+    # The live acceptance admin must have tenant-wide grants for the workflows
+    # exercised here. Existing grants can be narrower (branch/department/self),
+    # so merely checking feature/action presence silently preserves a restrictive
+    # scope and causes the department-default assignment to fail with 403.
     for feature, action in grants:
-        if (feature, action) not in existing:
+        matching = db.query(models.RolePermissionGrant).filter_by(
+            role="Admin", module="hr", feature=feature, action=action,
+        ).all()
+        if matching:
+            for grant in matching:
+                grant.data_scope = "tenant"
+                grant.allowed = True
+                grant.updated_by = "P0.1-11-live-acceptance"
+        else:
             db.add(models.RolePermissionGrant(
                 role="Admin", module="hr", feature=feature, action=action,
                 data_scope="tenant", allowed=True, updated_by="P0.1-11-live-acceptance",
