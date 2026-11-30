@@ -116,7 +116,7 @@ Append one row per meaningful code change and one result entry for each verifica
 
 ## 9. Verification outcome — 30 November 2026
 
-<badge>Verified on code commit `c4f22a8`</badge>
+**Verified on code commit `c4f22a8`.**
 
 ### Full Minitally CI — PASS
 
