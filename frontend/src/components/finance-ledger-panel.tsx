@@ -83,8 +83,8 @@ export function FinanceLedgerPanel({ canEdit }: { canEdit: boolean }) {
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-lg border p-4 space-y-3">
           <h3 className="font-semibold">Payroll account mapping</h3>
-          {mappingFields.map(([key, label, type]) => <label key={key} className="block space-y-1 text-sm"><span>{label}</span><select className="h-9 w-full rounded-md border bg-background px-3" value={mapping[key]} onChange={(e) => setMapping({ ...mapping, [key]: e.target.value })}><option value="">Select {type} account</option>{accountOptions(type).map((row) => <option key={row.id} value={row.id}>{row.code} · {row.name}</option>)}</select></label>)}
-          <Button size="sm" disabled={busy || Object.values(mapping).some((value) => !value)} onClick={() => void saveMapping()}>Save payroll mapping</Button>
+          {mappingFields.map(([key, label, type]) => <label key={key} className="block space-y-1 text-sm"><span>{label}</span><select disabled={!canEdit || busy} className="h-9 w-full rounded-md border bg-background px-3" value={mapping[key]} onChange={(e) => setMapping({ ...mapping, [key]: e.target.value })}><option value="">Select {type} account</option>{accountOptions(type).map((row) => <option key={row.id} value={row.id}>{row.code} · {row.name}</option>)}</select></label>)}
+          <Button size="sm" disabled={!canEdit || busy || Object.values(mapping).some((value) => !value)} onClick={() => void saveMapping()}>Save payroll mapping</Button>
           <p className="text-xs text-muted-foreground">Expense must map to an expense account; all deductions and net salary must map to distinct liability accounts.</p>
         </div>
         <div className="rounded-lg border p-4 space-y-3">
