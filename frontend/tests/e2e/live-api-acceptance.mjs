@@ -5,6 +5,16 @@ const base = process.env.P0_11_LIVE_FRONTEND_URL || "http://127.0.0.1:5173";
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ acceptDownloads: true });
 const page = await context.newPage();
+const failedApiResponses = [];
+page.on("response", async (response) => {
+  if (!response.ok() && response.url().includes("/api/v1/")) {
+    failedApiResponses.push({
+      status: response.status(),
+      url: response.url(),
+      body: (await response.text().catch(() => "")).slice(0, 2000),
+    });
+  }
+});
 
 try {
   // No API interception is installed in this test: all login and HR requests hit
@@ -38,6 +48,10 @@ try {
   const enableDeadline = Date.now() + 15000;
   while (!(await monthlyExport.isEnabled()) && Date.now() < enableDeadline) {
     await page.waitForTimeout(250);
+  }
+  if (!(await monthlyExport.isEnabled())) {
+    process.stderr.write("Monthly attendance export remained disabled. API errors: " + JSON.stringify(failedApiResponses) + "\\n");
+    process.stderr.write("Reports workspace text: " + (await page.locator("body").innerText()).slice(-5000) + "\\n");
   }
   assert.equal(await monthlyExport.isEnabled(), true, "Monthly CSV export should become enabled");
   const monthlyDownload = page.waitForEvent("download");
