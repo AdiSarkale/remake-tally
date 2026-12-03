@@ -48,7 +48,7 @@ export function HrOnboardingPanel({ canManage }: { canManage: boolean }) {
     try {
       const [caseRows, branchRows] = await Promise.all([
         api.get<OnboardingCase[]>("/hr/onboarding?limit=200"),
-        api.get<Branch[]>("/authorization/branches"),
+        api.get<Branch[]>("/hr/branches"),
       ]);
       setCases(caseRows);
       setBranches(branchRows);
