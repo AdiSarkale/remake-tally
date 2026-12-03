@@ -85,7 +85,8 @@ def test_tenant_hr_migration_chain_has_single_latest_head():
     config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
     script = ScriptDirectory.from_config(config)
 
-    assert script.get_heads() == ["p0_hr_roster_ui_read_028"]
+    assert script.get_heads() == ["hr_onboarding_029"]
+    assert script.get_revision("hr_onboarding_029").down_revision == "p0_hr_roster_ui_read_028"
     assert script.get_revision("p0_hr_overtime_core_approval_025").down_revision == "p0_hr_overtime_workflow_024"
     assert script.get_revision("p0_hr_payroll_snap_026").down_revision == "p0_hr_overtime_core_approval_025"
     assert script.get_revision("p0_hr_payroll_supersede_027").down_revision == "p0_hr_payroll_snap_026"
