@@ -336,3 +336,45 @@ Added a practical lookup document for the two-tenant HR demo. It records:
 The SQL examples are read-only and intentionally do not select password hashes, access tokens or secret values. The reference is linked from the main [Two-Tenant Demo Dataset Guide](NEXORA_HR_TWO_TENANT_DEMO_DATASET_GUIDE_v1.0.md).
 
 **Verification boundary:** Adding the reference document does not provision either tenant database and does not change P0.1-11 acceptance status.
+
+
+---
+
+## 14. Current branch-head verification — 4 December 2026
+
+**Repository:** `AdiSarkale/remake-tally`  
+**Branch:** `docs/hr-phase-2-implementation-status`  
+**Current branch head:** `c5ac383afcb4b982d1295912c38ab632d685cd56`  
+**Relevant P1.1 onboarding implementation/test commit:** `d484e79c72547800680aa3682e153615d0864d9e`  
+**Integration PR:** [#27](https://github.com/AdiSarkale/remake-tally/pull/27) — open, draft and unmerged into `main`.
+
+The following pull-request checks completed successfully on the current branch head (GitHub run timestamps: 3 December 2026 UTC; 4 December 2026 India local date):
+
+| Workflow | Result | Evidence |
+|---|---|---|
+| Backend Tests | **PASS — 224 passed, 5 skipped, 7 warnings** | [Run 47179464387](https://github.com/AdiSarkale/remake-tally/actions/runs/47179464387) |
+| Minitally CI — backend job | **PASS — 224 passed, 5 skipped, 7 warnings** | [Run 47179464439](https://github.com/AdiSarkale/remake-tally/actions/runs/47179464439) |
+| Minitally CI — PostgreSQL migrations | **PASS — 5 passed, 4 warnings** | Same run; control-plane and tenant migrations plus tenant provisioning lifecycle passed. The tenant migration advanced through `hr_onboarding_029`. |
+| Minitally CI — frontend job | **PASS** | Same run; frontend TypeScript typecheck and production build passed. |
+| Minitally CI — browser/API | **PASS for P0.1-11 scope** | Same run; mock-API smoke and live FastAPI + SQLite acceptance passed for login, roster, attendance summaries/events, corrections, daily/monthly reports, supervisor view, shift/break edits and department assignment. |
+| Backend tenant isolation | **PASS — 224 passed, 5 skipped, 7 warnings** | [Run 47179464614](https://github.com/AdiSarkale/remake-tally/actions/runs/47179464614) |
+
+### Interpretation and limits
+
+- These checks validate the current PR branch snapshot, including the onboarding migration and backend tests. They do not mean the branch has been merged into `main` or deployed.
+- The live browser/API acceptance is specifically the P0.1-11 attendance/roster/reporting slice. No dedicated P1.1 onboarding UI/browser walkthrough is evidenced by this CI cycle.
+- P1.1 backend tests cover onboarding lifecycle, required checklist enforcement, evidence references, reasons, self-approval denial, branch/data-scope checks, placement overlap, exact grants and tenant database separation.
+- P1.1 still uses explicit Admin/HR approval grants and distinct requester/reviewer enforcement. A reusable tenant-configurable Core workflow/approver engine is not present in the inspected repository.
+- The onboarding checklist stores a document evidence reference only. Actual binary upload, governed access, versioning and retention are not implemented in P1.1; these belong to the P1.2 Employee Documents / shared Document Management work.
+- The two synthetic demo tenant databases have **not** been remotely provisioned. Seeder tests use isolated databases; the `--apply` command has not been run because dedicated disposable database targets and control-plane credentials were not configured.
+- PR #27 has no submitted review records at this snapshot and remains open/draft. Do not merge it without the separately required owner/contributor approval.
+
+### Non-blocking warnings observed
+
+- Pydantic class-based configuration deprecation.
+- `passlib` / Python `crypt` deprecation and ReportLab `ast.NameConstant` deprecation.
+- `datetime.utcnow()` deprecation in the leave route.
+- Recharts 2.x maintenance/deprecation warning.
+- GitHub Actions warning that actions targeting Node.js 20 are being run under Node.js 24.
+
+These warnings did not fail the recorded CI runs. Track the application deprecations for planned cleanup; do not confuse them with test failures.
