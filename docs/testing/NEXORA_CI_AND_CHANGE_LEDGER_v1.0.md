@@ -204,3 +204,59 @@ These runs are duplicate push/pull-request triggers for the same code SHA. Use t
 - Actual document upload and governed document lifecycle (P1.2 / shared Document Management).
 - Future integration with employee account provisioning, employee separation and full/final settlement.
 
+
+
+---
+
+## 11. P0.1 scope preservation and latest CI verification — 3 December 2026
+
+**Verified branch head:** `3772dfeadafb31d463bba8900ed1122242afc0e0`  
+**Tracked branch:** `docs/hr-phase-2-implementation-status`  
+**Existing PR:** [#27](https://github.com/AdiSarkale/remake-tally/pull/27) — open and unmerged.
+
+### Complete P0.1 subtopic index
+
+The approved [P0.1 Architecture & MVP Implementation Specification v1.0](../NEXORA_HR_P0.1_ARCHITECTURE_SPECIFICATION_v1.0.md), Section 19, defines 13 work packages. All are retained; P1.1 onboarding does not replace them.
+
+| ID | Subtopic | Scope retained in the implementation tracker |
+|---|---|---|
+| P0.1-00 | Baseline verification | AUD-05–AUD-08, timezone/DELETE fixes, employee branch/team scope and employment-period payroll counters |
+| P0.1-01 | Schema/migrations | Shift/break/assignment/roster/workforce policy schema, then raw attendance/import/anomaly/correction/overtime/comp-leave/payroll snapshot persistence |
+| P0.1-02 | Shift catalog | Shift types and break-rule catalog, CRUD, validation, exact grants and audit |
+| P0.1-03 | Assignment engine | Department defaults, employee overrides, effective dates, conflicts, branch constraints and successor/end lifecycle |
+| P0.1-04 | Roster engine | Idempotent generation, roster states, date overrides, payroll freeze and immutable override history |
+| P0.1-05 | Timezone engine | Branch timezone/tenant fallback, overnight boundaries, UTC and DST safety, branch-aware import context |
+| P0.1-06 | Attendance event intake | Manual, employee and Excel raw events/import batches, idempotency, atomicity and legacy compatibility |
+| P0.1-07 | Reconciliation | Tenant margin/policy, source comparison, anomaly queue, scoped resolution and false-positive decisions |
+| P0.1-08 | Attendance summary/correction | Daily projection/revisions, missing-punch/sequence exceptions, reviewed correction and source-event supersession |
+| P0.1-09 | Overtime | Candidate calculation, supervisor approval, HR verification and comp-leave/payable gating |
+| P0.1-10 | Payroll integration | Shift-aware readiness, divisor safety, daily snapshots, exception blocking, supersession and Finance integrity |
+| P0.1-11 | Reports/UI | Roster/attendance/overtime/exception views, employee self-service, supervisor/team reports and shift/assignment UI |
+| P0.1-12 | Release hardening | Authorization, tenant isolation, audit, migrations, CI, browser acceptance and documentation |
+
+### CI evidence — current branch head
+
+| Workflow | Run | Result |
+|---|---:|---|
+| Minitally CI (pull request) | #1097 / 47071629398 | **PASS** — [run](https://github.com/AdiSarkale/remake-tally/actions/runs/47071629398) |
+| Backend Tests (pull request) | #1839 / 47071629099 | **PASS — 220 passed, 5 skipped, 7 warnings** — [run](https://github.com/AdiSarkale/remake-tally/actions/runs/47071629099) |
+| Backend tenant isolation (pull request) | #977 / 47071629116 | **PASS — 220 passed, 5 skipped, 7 warnings** — [run](https://github.com/AdiSarkale/remake-tally/actions/runs/47071629116) |
+
+Minitally CI job-level evidence:
+
+- Backend suite: **220 passed, 5 skipped, 7 warnings**.
+- PostgreSQL tenant migration/provisioning lifecycle: **5 passed, 4 warnings**.
+- Frontend TypeScript typecheck: PASS.
+- Frontend production build: PASS.
+- Playwright mock-API browser smoke: PASS (Operator self-service, HR workflows, Admin access control and Finance ledger).
+- Live P0.1-11 HR API/browser acceptance: PASS — login, roster, attendance summary/raw events, corrections, daily/monthly reports, supervisor view, shift/break edits and department assignment. Output: `P0.1-11 LIVE API acceptance passed`.
+
+### Verification interpretation
+
+- P0.1-00 through P0.1-12 remain individually tracked. Green CI does not imply every item is fully closed or owner-accepted; the package table in the implementation tracker records the current evidence and remaining acceptance boundaries.
+- P0.1-10 has passing integration/regression CI; business acceptance remains separate.
+- P0.1-11 has a passing live-browser acceptance slice for the workflows listed above; do not infer untested screens from that result.
+- P0.1-12 has passing current integration verification; owner release sign-off and PR merge remain outstanding.
+- P1.1 onboarding is a separate next-phase lifecycle package. It must not cause any P0.1 work package to disappear from the tracker.
+- This documentation update does not merge PR #27 or merge the integration branch into `main`.
+
