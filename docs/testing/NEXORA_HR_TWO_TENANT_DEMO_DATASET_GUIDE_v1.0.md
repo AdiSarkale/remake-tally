@@ -15,9 +15,9 @@ The dedicated command `app.hr_demo_seed` provisions two tenant records and seeds
 | Alpha | `NEXORA-HR-A` | Nexora HR Demo — Alpha Works | Pune |
 | Beta | `NEXORA-HR-B` | Nexora HR Demo — Beta Components | Nashik |
 
-Each tenant receives **12 synthetic employees and 15 login accounts**: 12 employee Operator accounts plus one Admin, one HR and one Finance account. The same usernames are intentionally reused across tenants because each login database is isolated; the employee IDs and records are different.
+Each tenant receives **15 employee records and 14 login accounts**: 11 active staff with employee-linked Operator accounts, four onboarding employees/cases without login accounts yet, plus one Admin, one HR and one Finance account. The same usernames are intentionally reused across tenants because each login database is isolated; the employee IDs and records are different.
 
-Each tenant contains two branches, four departments, manager/reporting assignments, employee-skill examples, salary profiles, four shift definitions, break rules, department shift defaults, one employee-specific shift override and a 14-day roster horizon.
+Each tenant contains two branches, four departments, manager/reporting assignments, employee-skill examples, salary profiles, four shift definitions, break rules, department shift defaults, one employee-specific shift override and a 14-day roster horizon. Four onboarding candidates demonstrate in-progress, pending-approval, returned and completed lifecycle states with required/optional task and document checklist evidence; only the completed case receives an effective-dated organization placement and salary profile. New-hire login provisioning is intentionally not fabricated.
 
 ## 2. Demo accounts
 
@@ -37,12 +37,11 @@ All accounts use the shared demo-only password:
 | `demo.emp008` | Quality HOD / employee |
 | `demo.emp009` | Quality employee |
 | `demo.emp010` | Stores HOD / employee |
-| `demo.emp011` | Stores employee |
-| `demo.emp012` | Production employee with an individual night-shift assignment |
+| `demo.emp011` | Production shift operator with an individual night-shift assignment |
 
-The four department approval accounts are `demo.emp001`, `demo.emp005`, `demo.emp008` and `demo.emp010`. They are Operator-role employee accounts and act as the configured HOD logins in their respective departments.
+The four department approval accounts are `demo.emp001`, `demo.emp005`, `demo.emp008` and `demo.emp010`. They are Operator-role employee accounts and act as the configured HOD logins in their respective departments. Four onboarding candidate employee records are intentionally not linked to login accounts because P1.1 does not provision user credentials.
 
-Employee codes use `DEMOA-001`–`DEMOA-012` in Alpha and `DEMOB-001`–`DEMOB-012` in Beta.
+Active staff codes use `DEMOA-001`–`DEMOA-011` in Alpha and `DEMOB-001`–`DEMOB-011` in Beta. Onboarding-only employee records use `DEMOA-ONB-001`–`DEMOA-ONB-004` and `DEMOB-ONB-001`–`DEMOB-ONB-004`.
 
 ## 3. Included HR scenarios
 
@@ -59,8 +58,9 @@ Employee codes use `DEMOA-001`–`DEMOA-012` in Alpha and `DEMOB-001`–`DEMOB-0
 | Compensatory leave | Earned-credit ledger example after synthetic HR verification |
 | Leave | Casual, sick and unpaid leave types; balances; pending, approved and rejected requests |
 | Payroll preparation | Salary profiles and legacy daily attendance history to support payroll preview and attendance counters |
+| Employee onboarding (P1.1) | Four cases: in-progress, pending approval, returned and completed; 15 checklist items total; document evidence references; optional checklist waiver |
 
-No finalized or locked payroll run is pre-seeded. HR can prepare a payroll preview during the walkthrough. This keeps attendance, roster and correction workflows available for testing. Once a payroll run is prepared/approved/finalized/locked, the seeder refuses to re-run so it cannot alter a frozen payroll period.
+No payroll run is pre-seeded. HR can prepare a draft payroll preview during the walkthrough. Once any payroll run exists, including a draft, the seeder refuses to re-run so it cannot alter attendance or master data underneath payroll.
 
 PF/PT/TDS values are illustrative manual configuration only. They are not a certified statutory calculation or suitable for real payroll.
 
@@ -109,6 +109,8 @@ The command prints the resulting counts and the shared demo password. Select the
 - The company settings must identify a demo company.
 - Any existing payroll run, including a draft preview, causes the seed to stop.
 - The first seed stores its synthetic as-of date in the tenant-local workforce policy. Later-day reruns reuse that original date and stable source references, so they do not create overlapping assignments or shift the demo cases.
+- Any existing payroll run, including a draft preview, causes the seed to stop.
+- Four onboarding cases are seeded with no employee login accounts for the prospective joiners.
 - The seeder never deletes or resets ERP records. Do not use `python -m app.seed --reset-demo` as an HR demo reset.
 - This dataset uses synthetic names and illustrative salary amounts. Do not substitute actual employee, identity, bank or statutory payroll data.
 
