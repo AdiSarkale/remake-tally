@@ -191,7 +191,7 @@ def test_existing_tenant_upgrades_from_previous_head_to_current_head():
                     text("SELECT version_num FROM alembic_version")
                 ).scalar_one()
 
-            assert revision == "p0_hr_roster_ui_read_028"
+            assert revision == "hr_onboarding_029"
         finally:
             engine.dispose()
     finally:
@@ -247,7 +247,7 @@ def test_postgres_company_provisioning_and_fleet_migration():
             assert len(events) == 2
             assert {event.operation for event in events} == {"provision"}
             assert all(event.status == "succeeded" for event in events)
-            assert all(event.to_revision == "p0_hr_roster_ui_read_028" for event in events)
+            assert all(event.to_revision == "hr_onboarding_029" for event in events)
 
             with psycopg.connect(_psycopg_url(control_url)) as control_connection:
                 columns = {
@@ -278,13 +278,15 @@ def test_postgres_company_provisioning_and_fleet_migration():
                 assert "users" in tables
                 assert "products" in tables
                 assert "parties" in tables
+                assert "hr_onboarding_cases" in tables
+                assert "hr_onboarding_checklist_items" in tables
                 assert "alembic_version" in tables
 
                 with engine.connect() as connection:
                     revision = connection.execute(
                         text("SELECT version_num FROM alembic_version")
                     ).scalar_one()
-                assert revision == "p0_hr_roster_ui_read_028"
+                assert revision == "hr_onboarding_029"
                 with engine.connect() as connection:
                     attendance_grants = {
                         (row[0], row[1], row[2], row[3])
@@ -297,6 +299,17 @@ def test_postgres_company_provisioning_and_fleet_migration():
                 assert ("Admin", "attendance", "view", "tenant") in attendance_grants
                 assert ("HR", "attendance", "import", "tenant") in attendance_grants
                 assert ("Operator", "attendance", "event_create", "own") in attendance_grants
+                with engine.connect() as connection:
+                    onboarding_grants = {
+                        (row[0], row[1], row[2], row[3])
+                        for row in connection.execute(text(
+                            "SELECT role, feature, action, data_scope "
+                            "FROM role_permission_grants "
+                            "WHERE module = 'hr' AND feature = 'employee_onboarding'"
+                        ))
+                    }
+                assert ("Admin", "employee_onboarding", "create", "tenant") in onboarding_grants
+                assert ("HR", "employee_onboarding", "approve", "tenant") in onboarding_grants
                 with engine.connect() as connection:
                     anomaly_grants = {
                         (row[0], row[1], row[2], row[3])
@@ -355,7 +368,7 @@ def test_postgres_company_provisioning_and_fleet_migration():
             )
             assert len(retry_events) == 1
             assert retry_events[0].status == "succeeded"
-            assert retry_events[0].to_revision == "p0_hr_roster_ui_read_028"
+            assert retry_events[0].to_revision == "hr_onboarding_029"
         finally:
             control.close()
 
