@@ -75,7 +75,6 @@ EMPLOYEE_ROWS = (
     ("Anaya Rao", "Quality", "Quality Supervisor", "DEMO-HQ", None, "Quality Inspection"),
     ("Vihaan More", "Quality", "Quality Inspector", "DEMO-HQ", 8, "Quality Inspection"),
     ("Tara Nair", "Stores", "Stores Supervisor", "DEMO-PLANT", None, "Inventory Control"),
-    ("Aditya Pawar", "Stores", "Storekeeper", "DEMO-PLANT", 10, "Inventory Control"),
     ("Myra Deshmukh", "Production", "Shift Operator", "DEMO-HQ", 1, "Assembly"),
 )
 
@@ -452,7 +451,7 @@ def _seed_shift_catalog(
         )
 
     employee_override = db.query(models.Employee).filter_by(
-        emp_code=f"{prefix}-012"
+        emp_code=f"{prefix}-011"
     ).one()
     _upsert(
         db,
@@ -544,6 +543,188 @@ def _append_event(
 
 
 
+
+def _seed_onboarding_scenarios(
+    db: Session,
+    tenant: dict[str, str],
+    today: date,
+    branches: dict[str, models.HRBranch],
+    employees: dict[str, models.Employee],
+) -> None:
+    """Seed four representative employee lifecycle cases with checklist evidence."""
+    prefix = tenant["prefix"]
+    managers = {
+        "Production": employees[f"{prefix}-001"],
+        "Fabrication": employees[f"{prefix}-005"],
+        "Quality": employees[f"{prefix}-008"],
+        "Stores": employees[f"{prefix}-010"],
+    }
+    scenarios = (
+        {
+            "code": f"{prefix}-ONB-001",
+            "name": "Nisha Applicant",
+            "joining_date": today + timedelta(days=7),
+            "department": "Production",
+            "designation": "CNC Trainee",
+            "branch_key": "DEMO-HQ",
+            "status": "in_progress",
+            "submitted_by": None,
+            "decided_by": None,
+            "decision_reason": "",
+            "items": (
+                ("task", "Signed offer letter", True, "completed", "", ""),
+                ("document", "Identity proof", True, "completed", "DEMO-ONB-ID-001", ""),
+                ("document", "Bank account proof", True, "pending", "", ""),
+                ("task", "Plant induction", False, "pending", "", ""),
+            ),
+        },
+        {
+            "code": f"{prefix}-ONB-002",
+            "name": "Ira Applicant",
+            "joining_date": today + timedelta(days=10),
+            "department": "Quality",
+            "designation": "Quality Associate",
+            "branch_key": "DEMO-HQ",
+            "status": "pending_approval",
+            "submitted_by": "demo.hr",
+            "decided_by": None,
+            "decision_reason": "",
+            "items": (
+                ("task", "Signed offer letter", True, "completed", "", ""),
+                ("document", "Identity proof", True, "completed", "DEMO-ONB-ID-002", ""),
+                ("document", "Qualification certificate", True, "completed", "DEMO-ONB-QUAL-002", ""),
+                ("task", "Laptop allocation", False, "pending", "", ""),
+            ),
+        },
+        {
+            "code": f"{prefix}-ONB-003",
+            "name": "Arjun Applicant",
+            "joining_date": today + timedelta(days=12),
+            "department": "Fabrication",
+            "designation": "Welder Trainee",
+            "branch_key": "DEMO-PLANT",
+            "status": "returned",
+            "submitted_by": "demo.hr",
+            "decided_by": "demo.admin",
+            "decision_reason": "Please provide a valid bank-account evidence reference before approval.",
+            "items": (
+                ("task", "Signed offer letter", True, "completed", "", ""),
+                ("document", "Identity proof", True, "completed", "DEMO-ONB-ID-003", ""),
+                ("document", "Bank account proof", True, "pending", "", ""),
+            ),
+        },
+        {
+            "code": f"{prefix}-ONB-004",
+            "name": "Rhea Applicant",
+            "joining_date": today - timedelta(days=30),
+            "department": "Stores",
+            "designation": "Storekeeper",
+            "branch_key": "DEMO-PLANT",
+            "status": "completed",
+            "submitted_by": "demo.hr",
+            "decided_by": "demo.admin",
+            "decision_reason": "Approved after checklist and placement review.",
+            "items": (
+                ("task", "Signed offer letter", True, "completed", "", ""),
+                ("document", "Identity proof", True, "completed", "DEMO-ONB-ID-004", ""),
+                ("document", "Qualification certificate", True, "completed", "DEMO-ONB-QUAL-004", ""),
+                ("task", "Non-applicable induction module", False, "waived", "", "Prior certified induction accepted."),
+            ),
+        },
+    )
+
+    now = datetime.now(timezone.utc)
+    for item in scenarios:
+        employee = _upsert(
+            db,
+            models.Employee,
+            {"emp_code": item["code"]},
+            {
+                "name": f"{item['name']} ({tenant['display_name']})",
+                "employee_type": "shop_floor" if item["department"] in {"Production", "Fabrication", "Stores"} else "staff",
+                "department": item["department"],
+                "designation": item["designation"],
+                "joining_date": item["joining_date"],
+                "end_date": None,
+                "active": True,
+            },
+        )
+        manager = managers[item["department"]]
+        submitted_at = now if item["submitted_by"] else None
+        decided_at = now if item["decided_by"] else None
+        completed_at = now if item["status"] == "completed" else None
+        case = _upsert(
+            db,
+            models.HROnboardingCase,
+            {"employee_id": employee.id},
+            {
+                "joining_date": item["joining_date"],
+                "department": item["department"],
+                "designation": item["designation"],
+                "branch_id": branches[item["branch_key"]].id,
+                "manager_employee_id": manager.id,
+                "status": item["status"],
+                "created_by": "demo.hr",
+                "submitted_by": item["submitted_by"],
+                "submitted_at": submitted_at,
+                "decided_by": item["decided_by"],
+                "decided_at": decided_at,
+                "decision_reason": item["decision_reason"],
+                "completed_at": completed_at,
+                "cancelled_at": None,
+                "cancellation_reason": "",
+            },
+        )
+        for order, (category, title, required, status, evidence, waiver_reason) in enumerate(item["items"]):
+            completed = status in {"completed", "waived"}
+            _upsert(
+                db,
+                models.HROnboardingChecklistItem,
+                {"onboarding_id": case.id, "category": category, "title": title},
+                {
+                    "description": f"Synthetic demo onboarding evidence for {item['name']}.",
+                    "required": required,
+                    "status": status,
+                    "evidence_reference": evidence,
+                    "waiver_reason": waiver_reason,
+                    "completed_by": "demo.hr" if completed else None,
+                    "completed_at": now if completed else None,
+                    "sort_order": order,
+                },
+            )
+
+        # Only the completed onboarding case receives its effective-dated org placement.
+        if item["status"] == "completed":
+            _upsert(
+                db,
+                models.EmployeeOrgAssignment,
+                {"employee_id": employee.id, "valid_from": item["joining_date"]},
+                {
+                    "branch_id": branches[item["branch_key"]].id,
+                    "manager_employee_id": manager.id,
+                    "department": item["department"],
+                    "valid_to": None,
+                    "created_by": "demo.admin",
+                },
+            )
+            _upsert(
+                db,
+                models.EmployeeSalaryProfile,
+                {"employee_id": employee.id},
+                {
+                    "annual_salary": 468000,
+                    "basic_pct": 50,
+                    "hra_pct": 40,
+                    "da_pct": 0,
+                    "conveyance_monthly": 1600,
+                    "medical_allowance_monthly": 1250,
+                    "pf_pct": 12,
+                    "professional_tax_monthly": 200,
+                    "tds_monthly": 0,
+                },
+            )
+
+
 def _seed_recent_report_history(
     db: Session,
     tenant: dict[str, str],
@@ -622,7 +803,7 @@ def _seed_attendance_scenarios(
     _seed_recent_report_history(db, tenant, today, employees, shifts)
     employee_by_number = {
         number: employees[f"{prefix}-{number:03d}"]
-        for number in range(1, 13)
+        for number in range(1, len(EMPLOYEE_ROWS) + 1)
     }
     batch_hash = hashlib.sha256(f"{tenant['code']}|{today}|attendance-import".encode()).hexdigest()
     batch = _upsert(
@@ -826,16 +1007,10 @@ def _seed_attendance_scenarios(
         users, shifts, breaks, status="approved",
     )
 
-    # Materialize a no-events summary row so the supervisor dashboard can show the exception state.
-    from app.modules.hr.attendance_summary import recalculate_attendance_summary
-    recalculate_attendance_summary(
-        db, employee_by_number[12].id, today, calculated_by="demo.hr"
-    )
-
     attendance_statuses = {
         1: "present", 2: "present", 3: "present", 4: "present",
         5: "present", 6: "present", 7: "present", 8: "half_day",
-        9: "present", 10: "present", 11: "present", 12: "absent",
+        9: "present", 10: "present", 11: "present",
     }
     for index, employee in employee_by_number.items():
         start = _local_to_utc(today, 8, 0, TIMEZONE) if attendance_statuses[index] == "present" else None
@@ -1218,6 +1393,7 @@ def seed_tenant_data(
             ) from exc
 
     employees, users, branches = _seed_accounts_and_employees(db, tenant, today)
+    _seed_onboarding_scenarios(db, tenant, today, branches, employees)
     _seed_payroll_basics(db, today, employees, tenant)
     _seed_workforce_policy(db, today)
     shifts, breaks = _seed_shift_catalog(db, tenant, today)
