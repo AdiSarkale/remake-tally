@@ -4,6 +4,7 @@ import inspect
 
 import pytest
 from fastapi import HTTPException
+from pydantic import ValidationError
 from fastapi.params import Depends as DependsParam
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
@@ -228,7 +229,7 @@ def test_onboarding_cancel_requires_reason_and_preserves_employee_record(db):
         OnboardingCreate(employee_id=employee.id, department="Production"),
         db, admin,
     )
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         OnboardingReasonIn(reason="   ")
     cancelled = hr_onboarding.cancel_onboarding(
         created["id"], OnboardingReasonIn(reason="Candidate did not join"), db, admin,
@@ -310,3 +311,59 @@ def test_onboarding_data_is_isolated_between_tenant_databases(tmp_path):
         session_b.close()
         engine_a.dispose()
         engine_b.dispose()
+
+
+
+def test_branch_scoped_hr_can_onboard_only_into_their_branch(db):
+    target = models.Employee(
+        id="branch-onb-target", emp_code="B001", name="Branch Target",
+        employee_type="staff", department="Production", joining_date=date(2026, 12, 10), active=True,
+    )
+    actor = models.Employee(
+        id="branch-onb-actor", emp_code="B002", name="Branch HR",
+        employee_type="staff", department="Production", joining_date=date(2025, 1, 1), active=True,
+    )
+    branch_a = models.HRBranch(id="branch-a", code="A", name="Branch A", active=True)
+    branch_b = models.HRBranch(id="branch-b", code="B", name="Branch B", active=True)
+    user = _user(db, "branch-onb-user", "branch-hr", models.Role.hr)
+    db.add_all([target, actor, branch_a, branch_b])
+    db.flush()
+    db.add(models.EmployeeOrgAssignment(
+        employee_id=actor.id, branch_id=branch_a.id, department="Production",
+        valid_from=date(2025, 1, 1), created_by="seed",
+    ))
+    db.add(models.EmployeeUserLink(user_id=user.id, employee_id=actor.id, created_by="seed"))
+    for action in ("read", "create", "update", "submit", "approve", "return", "cancel"):
+        db.add(models.RolePermissionGrant(
+            role="HR", module="hr", feature="employee_onboarding", action=action,
+            data_scope="tenant", allowed=True, updated_by="test",
+        ))
+    for action in ("read", "update"):
+        db.add(models.RolePermissionGrant(
+            role="HR", module="hr", feature="employees", action=action,
+            data_scope="branch", allowed=True, updated_by="test",
+        ))
+    db.commit()
+
+    allowed = hr_onboarding.create_onboarding(
+        OnboardingCreate(employee_id=target.id, department="Production", branch_id=branch_a.id),
+        db, user,
+    )
+    assert allowed["branch_id"] == branch_a.id
+    assert [row["id"] for row in hr_onboarding.list_onboarding(
+        status_filter=None, employee_id=None, from_date=None, to_date=None,
+        limit=50, offset=0, db=db, user=user,
+    )] == [allowed["id"]]
+
+    other = models.Employee(
+        id="branch-onb-other", emp_code="B003", name="Other Branch Target",
+        employee_type="staff", department="Production", joining_date=date(2026, 12, 10), active=True,
+    )
+    db.add(other)
+    db.commit()
+    with pytest.raises(HTTPException) as denied:
+        hr_onboarding.create_onboarding(
+            OnboardingCreate(employee_id=other.id, department="Production", branch_id=branch_b.id),
+            db, user,
+        )
+    assert denied.value.status_code == 403
