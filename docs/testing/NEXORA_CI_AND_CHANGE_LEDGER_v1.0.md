@@ -316,3 +316,23 @@ Automated tests seed two separate in-memory SQLite databases. They do **not** pr
 
 **P0.1-11 and P1.1 are not thereby marked complete.** This dataset supports their screen/API testing and owner walkthrough; remaining UI acceptance, business acceptance and release sign-off remain separate gates.
 
+
+
+---
+
+## 13. HR demo login and database verification reference — 4 December 2026
+
+**Reference:** [Nexora HR Demo Login and Database Verification Reference v1.0](NEXORA_HR_DEMO_LOGIN_AND_DATABASE_REFERENCE_v1.0.md)
+
+Added a practical lookup document for the two-tenant HR demo. It records:
+
+- Exact login company codes, shared demo password, account usernames and application roles.
+- All 11 login-linked employee records, department/HOD mappings, reporting managers and the four onboarding-only employee records with no logins.
+- Branch, department, shift, break-rule, leave and policy identifiers.
+- Attendance source discrepancy, correction, overtime, leave and onboarding scenario-to-employee mapping.
+- Test-backed expected per-tenant record counts and read-only PostgreSQL queries for control-plane tenant readiness, login accounts, employee links, organization assignments, shift/roster, attendance, corrections, overtime, leave, onboarding and payroll.
+- A clear distinction between expected test counts and a live database snapshot; remote tenant provisioning remains an independent step.
+
+The SQL examples are read-only and intentionally do not select password hashes, access tokens or secret values. The reference is linked from the main [Two-Tenant Demo Dataset Guide](NEXORA_HR_TWO_TENANT_DEMO_DATASET_GUIDE_v1.0.md).
+
+**Verification boundary:** Adding the reference document does not provision either tenant database and does not change P0.1-11 acceptance status.
