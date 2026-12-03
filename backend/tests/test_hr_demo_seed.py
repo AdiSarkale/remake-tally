@@ -1,0 +1,136 @@
+"""Regression tests for the isolated two-tenant Nexora HR demo dataset."""
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
+from app import models
+from app.hr_demo_seed import (
+    DEMO_PASSWORD,
+    TENANTS,
+    DemoSeedSafetyError,
+    seed_tenant_data,
+)
+
+
+def _new_database():
+    engine = create_engine("sqlite:///:memory:")
+    models.Base.metadata.create_all(engine)
+    return engine, Session(engine)
+
+
+def test_two_hr_demo_tenants_have_isolated_complete_repeatable_data():
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    databases = []
+    sessions = []
+    try:
+        for tenant in TENANTS:
+            engine, session = _new_database()
+            databases.append(engine)
+            sessions.append(session)
+
+        results = [
+            seed_tenant_data(sessions[index], tenant, today=today)
+            for index, tenant in enumerate(TENANTS)
+        ]
+        for index, result in enumerate(results):
+            db = sessions[index]
+            prefix = TENANTS[index]["prefix"]
+
+            assert result["employees"] == 12
+            assert result["users"] == 15  # 12 employee logins + Admin + HR + Finance
+            assert result["branches"] == 2
+            assert result["shift_types"] == 4
+            assert result["roster_entries"] >= 12
+            assert result["attendance_events"] >= 24
+            assert result["attendance_anomalies"] >= 3
+            assert result["correction_requests"] == 4
+            assert result["overtime_candidates"] == 4
+            assert result["leave_requests"] == 3
+
+            assert db.query(models.Employee).filter(
+                ~models.Employee.emp_code.like(f"{prefix}-%")
+            ).count() == 0
+            assert db.query(models.EmployeeUserLink).count() == 12
+            assert db.query(models.EmployeeSalaryProfile).count() == 12
+            assert db.query(models.HRLeaveBalance).count() == 36
+            assert db.query(models.HRPayrollRun).count() == 0
+
+            assert {
+                row.status for row in db.query(models.HRAttendanceAnomaly).all()
+            } >= {"open", "resolved", "false_positive"}
+            assert {
+                row.status for row in db.query(models.HRAttendanceCorrectionRequest).all()
+            } == {"submitted", "returned", "applied", "rejected"}
+            assert {
+                row.status for row in db.query(models.HROvertimeCandidate).all()
+            } == {"candidate", "submitted", "supervisor_approved", "approved"}
+
+            night_shift = db.query(models.HRShiftType).filter(
+                models.HRShiftType.code == f"{prefix}-NIGHT"
+            ).one()
+            assert night_shift.end_day_offset == 1
+
+            # A second pass must not duplicate the connected records.
+            before = {
+                "employees": db.query(models.Employee).count(),
+                "users": db.query(models.User).count(),
+                "events": db.query(models.HRAttendanceEvent).count(),
+                "summaries": db.query(models.HRAttendanceDailySummary).count(),
+                "revisions": db.query(models.HRAttendanceSummaryRevision).count(),
+                "anomalies": db.query(models.HRAttendanceAnomaly).count(),
+                "corrections": db.query(models.HRAttendanceCorrectionRequest).count(),
+                "overtime": db.query(models.HROvertimeCandidate).count(),
+                "leave_requests": db.query(models.HRLeaveRequest).count(),
+            }
+            again = seed_tenant_data(db, TENANTS[index], today=today)
+            after = {
+                "employees": db.query(models.Employee).count(),
+                "users": db.query(models.User).count(),
+                "events": db.query(models.HRAttendanceEvent).count(),
+                "summaries": db.query(models.HRAttendanceDailySummary).count(),
+                "revisions": db.query(models.HRAttendanceSummaryRevision).count(),
+                "anomalies": db.query(models.HRAttendanceAnomaly).count(),
+                "corrections": db.query(models.HRAttendanceCorrectionRequest).count(),
+                "overtime": db.query(models.HROvertimeCandidate).count(),
+                "leave_requests": db.query(models.HRLeaveRequest).count(),
+            }
+            assert after == before
+            assert again["employees"] == 12
+            assert again["users"] == 15
+
+        # Same usernames exist in separate tenant databases, but identity rows
+        # and employee IDs must never be shared between those databases.
+        alpha_ids = {
+            row.id for row in sessions[0].query(models.Employee).all()
+        }
+        beta_ids = {
+            row.id for row in sessions[1].query(models.Employee).all()
+        }
+        assert alpha_ids.isdisjoint(beta_ids)
+        assert sessions[0].query(models.User).filter_by(username="demo.hr").one().id != (
+            sessions[1].query(models.User).filter_by(username="demo.hr").one().id
+        )
+        assert DEMO_PASSWORD.startswith("DemoOnly!")
+    finally:
+        for session in sessions:
+            session.close()
+        for engine in databases:
+            engine.dispose()
+
+
+def test_hr_demo_seed_refuses_database_with_existing_erp_records():
+    engine, db = _new_database()
+    try:
+        db.add(models.Product(code="REAL-PRODUCT", name="Existing customer product"))
+        db.commit()
+        today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+        with pytest.raises(DemoSeedSafetyError, match="unrelated ERP data"):
+            seed_tenant_data(db, TENANTS[0], today=today)
+        assert db.query(models.Product).count() == 1
+        assert db.query(models.Employee).count() == 0
+    finally:
+        db.close()
+        engine.dispose()
