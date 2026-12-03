@@ -152,7 +152,11 @@ def _get_item(db: Session, case_id: str, item_id: str) -> HROnboardingChecklistI
 def _assert_case_scope(
     db: Session, user: models.User, row: HROnboardingCase, action: str,
 ) -> None:
-    _assert_employee_scope(\n        db, user, row.employee_id, action, row.joining_date,\n        department=row.department, branch_id=row.branch_id,\n        manager_employee_id=row.manager_employee_id,\n    )
+    _assert_employee_scope(
+        db, user, row.employee_id, action, row.joining_date,
+        department=row.department, branch_id=row.branch_id,
+        manager_employee_id=row.manager_employee_id,
+    )
 
 
 def _case_out(db: Session, row: HROnboardingCase, *, include_items: bool = True) -> dict:
@@ -287,7 +291,11 @@ def create_onboarding(
         raise HTTPException(404, "Employee not found")
     if not employee.active or employee.joining_date is None:
         raise HTTPException(409, "Onboarding requires an active employee with a joining date")
-    _assert_employee_scope(\n        db, user, employee.id, "update", employee.joining_date,\n        department=payload.department, branch_id=payload.branch_id,\n        manager_employee_id=payload.manager_employee_id,\n    )
+    _assert_employee_scope(
+        db, user, employee.id, "update", employee.joining_date,
+        department=payload.department, branch_id=payload.branch_id,
+        manager_employee_id=payload.manager_employee_id,
+    )
     if db.query(HROnboardingCase.id).filter_by(employee_id=employee.id).first():
         raise HTTPException(409, "An onboarding case already exists for this employee")
     department = payload.department.strip()
