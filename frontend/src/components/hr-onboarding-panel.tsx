@@ -54,7 +54,7 @@ export function HrOnboardingPanel({ canManage }: { canManage: boolean }) {
       setBranches(branchRows);
       setForm((current) => ({
         ...current,
-        branch_id: current.branch_id || (branchRows.length === 1 ? branchRows[0].id : ""),
+        branch_id: current.branch_id || (branchRows.length === 1 ? branchRows[0]?.id ?? "" : ""),
       }));
       setSelectedId((current) => current && caseRows.some((row) => row.id === current) ? current : caseRows[0]?.id ?? "");
     } catch (error) {
