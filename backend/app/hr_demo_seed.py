@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import os
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -33,6 +32,7 @@ from app.db.control import get_control_session_factory
 from app.db.control_models import TenantCompany
 from app.db.session import Base
 from app.modules.hr.attendance_events import append_attendance_event
+from app.modules.core.audit import log_audit
 from app.modules.hr.overtime import calculate_candidate
 from app.modules.hr.shift_roster_generation import generate_shift_roster
 from app.services.tenant_credentials import resolve_tenant_database_url
@@ -129,10 +129,27 @@ def _assert_demo_target(db: Session, tenant: dict[str, str]) -> None:
     settings = db.get(models.CompanySettings, 1)
     if settings and settings.name not in {
         "MiniTally Manufacturing",
+        "Nexora HR Demo",
         tenant["company_name"],
     }:
         raise DemoSeedSafetyError(
             f"{tenant['code']} company settings do not identify a demo tenant."
+        )
+
+    unrelated_erp_counts = {
+        "parties": db.query(models.Party).count(),
+        "products": db.query(models.Product).count(),
+        "raw_materials": db.query(models.RawMaterial).count(),
+        "purchase_orders": db.query(models.PurchaseOrder).count(),
+        "production_orders": db.query(models.ProductionOrder).count(),
+        "invoices": db.query(models.Invoice).count(),
+        "finance_journals": db.query(models.FinanceJournalEntry).count(),
+    }
+    populated_erp_tables = [name for name, count in unrelated_erp_counts.items() if count]
+    if populated_erp_tables:
+        raise DemoSeedSafetyError(
+            f"{tenant['code']} contains unrelated ERP data in {', '.join(populated_erp_tables)}; "
+            "refusing to mix the HR demo with ERP demo or customer records."
         )
 
     frozen_runs = db.query(models.HRPayrollRun).filter(
@@ -295,7 +312,9 @@ def _seed_accounts_and_employees(
     return employees, users, branches
 
 
-def _seed_payroll_basics(db: Session, today: date, employees: dict[str, models.Employee]) -> None:
+def _seed_payroll_basics(
+    db: Session, today: date, employees: dict[str, models.Employee], tenant: dict[str, str]
+) -> None:
     _upsert(
         db,
         models.HRPayrollSettings,
@@ -312,7 +331,7 @@ def _seed_payroll_basics(db: Session, today: date, employees: dict[str, models.E
         models.CompanySettings,
         {"id": 1},
         {
-            "name": "Nexora HR Demo",
+            "name": tenant["company_name"],
             "gst_number": None,
             "address": "Synthetic demo environment — India",
             "invoice_prefix": "DEMO",
@@ -524,6 +543,71 @@ def _append_event(
     return event
 
 
+
+def _seed_recent_report_history(
+    db: Session,
+    tenant: dict[str, str],
+    today: date,
+    employees: dict[str, models.Employee],
+    shifts: dict[str, models.HRShiftType],
+) -> None:
+    """Create current-month synthetic daily summaries and payroll attendance rows."""
+    month_start = date(today.year, today.month, 1)
+    department_shift = {
+        "Production": shifts["DAY"],
+        "Fabrication": shifts["EVE"],
+        "Quality": shifts["GEN"],
+        "Stores": shifts["DAY"],
+    }
+    target_dates = [
+        month_start + timedelta(days=offset)
+        for offset in range((today - month_start).days)
+        if (month_start + timedelta(days=offset)).weekday() < 5
+    ]
+    prefix = tenant["prefix"]
+    for work_date in target_dates:
+        for employee in employees.values():
+            number = int(employee.emp_code.split("-")[-1])
+            shift = shifts["NIGHT"] if number == 12 else department_shift[employee.department]
+            local_start = datetime.combine(work_date, shift.start_time).replace(
+                tzinfo=ZoneInfo(TIMEZONE)
+            )
+            local_end_date = work_date + timedelta(days=shift.end_day_offset)
+            local_end = datetime.combine(local_end_date, shift.end_time).replace(
+                tzinfo=ZoneInfo(TIMEZONE)
+            )
+            start_utc = local_start.astimezone(timezone.utc)
+            end_utc = local_end.astimezone(timezone.utc)
+            _append_event(
+                db, employee, work_date, "punch_in", start_utc, "employee",
+                f"{prefix}:{employee.emp_code}:{work_date.isoformat()}:history:IN",
+                f"demo.emp{number:03d}", TIMEZONE, None,
+            )
+            _append_event(
+                db, employee, work_date, "punch_out", end_utc, "employee",
+                f"{prefix}:{employee.emp_code}:{work_date.isoformat()}:history:OUT",
+                f"demo.emp{number:03d}", TIMEZONE, None,
+            )
+            org = db.query(models.EmployeeOrgAssignment).filter_by(
+                employee_id=employee.id,
+                valid_from=today - timedelta(days=180),
+            ).one()
+            _upsert(
+                db,
+                models.EmployeeAttendance,
+                {"employee_id": employee.id, "work_date": work_date},
+                {
+                    "status": "present",
+                    "branch_id": org.branch_id,
+                    "timezone_name": TIMEZONE,
+                    "punch_in": start_utc,
+                    "punch_out": end_utc,
+                    "overtime_minutes": 0,
+                    "note": "Synthetic HR demo history; not a real employee record.",
+                },
+            )
+
+
 def _seed_attendance_scenarios(
     db: Session,
     tenant: dict[str, str],
@@ -535,6 +619,7 @@ def _seed_attendance_scenarios(
     breaks: dict[str, models.HRShiftBreakRule],
 ) -> None:
     prefix = tenant["prefix"]
+    _seed_recent_report_history(db, tenant, today, employees, shifts)
     employee_by_number = {
         number: employees[f"{prefix}-{number:03d}"]
         for number in range(1, 13)
@@ -553,8 +638,8 @@ def _seed_attendance_scenarios(
             "file_name": f"{prefix.lower()}-attendance-demo.xlsx",
             "uploaded_by": "demo.hr",
             "status": "imported",
-            "rows_total": 3,
-            "rows_imported": 3,
+            "rows_total": 2,
+            "rows_imported": 2,
             "rows_rejected": 0,
             "error_summary": "",
         },
@@ -664,6 +749,22 @@ def _seed_attendance_scenarios(
         },
     )
 
+    # Resolved anomaly example (both immutable sources remain inspectable).
+    emp5_source = _append_event(
+        db, emp5, today, "punch_in", _local_to_utc(today, 14, 25, TIMEZONE),
+        "employee", f"{prefix}:E005:EMPLOYEE-IN", "demo.emp005", TIMEZONE, roster5,
+    )
+    resolved_anomaly = db.query(models.HRAttendanceAnomaly).filter_by(
+        employee_id=emp5.id, work_date=today, status="open",
+    ).order_by(models.HRAttendanceAnomaly.created_at.desc()).first()
+    if resolved_anomaly is not None:
+        resolved_anomaly.status = "resolved"
+        resolved_anomaly.resolution_reason = "Synthetic demo: supervisor confirmed the manually recorded event."
+        resolved_anomaly.resolution_result = {"selected_event_id": emp5_source.id}
+        resolved_anomaly.resolved_by = "demo.hr"
+        resolved_anomaly.resolved_at = datetime.now(timezone.utc)
+        log_audit(db, "demo.hr", "RESOLVE", "hr_attendance_anomaly", resolved_anomaly.id)
+
     # Rejected correction example.
     emp8 = employee_by_number[8]
     roster8 = rosters.get(emp8.id)
@@ -695,6 +796,21 @@ def _seed_attendance_scenarios(
     roster10 = rosters.get(emp10.id)
     _append_event(db, emp10, today, "punch_in", _local_to_utc(today, 8, 0, TIMEZONE), "employee", f"{prefix}:E010:IN", "demo.emp010", TIMEZONE, roster10)
     _append_event(db, emp10, today, "punch_out", _local_to_utc(today, 17, 0, TIMEZONE), "employee", f"{prefix}:E010:OUT", "demo.emp010", TIMEZONE, roster10)
+    imported_duplicate = _append_event(
+        db, emp10, today, "punch_in", _local_to_utc(today, 8, 25, TIMEZONE),
+        "excel_import", f"{prefix}:E010:IMPORTED-IN", "demo.hr", TIMEZONE, roster10,
+        import_batch_id=batch.id,
+    )
+    false_positive_anomaly = db.query(models.HRAttendanceAnomaly).filter_by(
+        employee_id=emp10.id, work_date=today, status="open",
+    ).order_by(models.HRAttendanceAnomaly.created_at.desc()).first()
+    if false_positive_anomaly is not None:
+        false_positive_anomaly.status = "false_positive"
+        false_positive_anomaly.resolution_reason = "Synthetic demo: the import row was a known duplicate, not a corrected clock-in."
+        false_positive_anomaly.resolution_result = {"selected_event_id": imported_duplicate.id}
+        false_positive_anomaly.resolved_by = "demo.hr"
+        false_positive_anomaly.resolved_at = datetime.now(timezone.utc)
+        log_audit(db, "demo.hr", "FALSE_POSITIVE", "hr_attendance_anomaly", false_positive_anomaly.id)
 
     # Overtime queue examples: pending Core approval, awaiting HR verification, and HR verified.
     self._seed_attendance_for_overtime(
@@ -719,7 +835,7 @@ def _seed_attendance_scenarios(
     attendance_statuses = {
         1: "present", 2: "present", 3: "present", 4: "present",
         5: "present", 6: "present", 7: "present", 8: "half_day",
-        9: "leave", 10: "present", 11: "present", 12: "absent",
+        9: "present", 10: "present", 11: "present", 12: "absent",
     }
     for index, employee in employee_by_number.items():
         start = _local_to_utc(today, 8, 0, TIMEZONE) if attendance_statuses[index] == "present" else None
@@ -840,14 +956,10 @@ def _seed_attendance_for_overtime(
         db.add(candidate)
         db.flush()
 
-    department = db.query(Department).filter_by(
-        name=f"{employee.department}"
-    ).one_or_none()
-    if department is None:
-        # Department codes are tenant-prefixed; resolve using the HOD mapping.
-        hod_username = DEPARTMENT_HODS[employee.department]
-        department = db.query(Department).filter_by(hod_username=hod_username).one()
-    hod_username = department.hod_username
+    hod_username = DEPARTMENT_HODS.get(employee.department)
+    if not hod_username:
+        raise RuntimeError(f"No demo HOD mapping exists for department {employee.department!r}")
+    department = db.query(Department).filter_by(hod_username=hod_username).one()
     employee_number = int(employee.emp_code.split("-")[-1])
 
     if status in {"submitted", "supervisor_approved", "approved"}:
@@ -1082,7 +1194,7 @@ def seed_tenant_data(
     _assert_demo_target(db, tenant)
 
     employees, users, branches = _seed_accounts_and_employees(db, tenant, today)
-    _seed_payroll_basics(db, today, employees)
+    _seed_payroll_basics(db, today, employees, tenant)
     _seed_workforce_policy(db, today)
     shifts, breaks = _seed_shift_catalog(db, tenant, today)
     rosters = _seed_calendar_and_roster(db, today, tenant)
