@@ -1,15 +1,16 @@
 # Nexora HR & Payroll — Implementation Status and Next Work
 
 **Document ID:** NEX-HR-STATUS-001  
-**Version:** 1.31  
+**Version:** 1.33  
 **Status:** Active implementation tracker  
 **Baseline:** 9 November 2026  
+**Last implementation update:** 3 December 2026  
 **Integration branch:** `docs/hr-phase-2-implementation-status`  
 **Integration PR:** [#27](https://github.com/AdiSarkale/remake-tally/pull/27) — open, not merged into `main`  
 **Audience:** GodlyKO and Adi Sarkale  
 **Purpose:** One shared reference for completed HR/Payroll work, remaining gaps, implementation decisions, ownership, and verification. Both project contributors should read this before changing HR, Payroll, authorization, or related data models.
 **Approved product decisions:** [Nexora HR — Final Product Decision Register v1.0](NEXORA_HR_DECISION_REGISTER_v1.0.md) — records 39 initial decisions, 8 follow-up clarifications, accepted dependencies and post-MVP deferrals.  
-**P0.1 architecture:** [Nexora HR — P0.1 Architecture & MVP Implementation Specification v1.0](NEXORA_HR_P0.1_ARCHITECTURE_SPECIFICATION_v1.0.md) — approved for implementation by the project owner; shift schema, assignment APIs and the initial roster engine are present on the integration branch, with P0.1-05, P0.1-06 and P0.1-07 implemented and CI-verified; P0.1-07 adds tenant-policy-driven source comparison and auditable anomaly review.
+**P0.1 architecture:** [Nexora HR — P0.1 Architecture & MVP Implementation Specification v1.0](NEXORA_HR_P0.1_ARCHITECTURE_SPECIFICATION_v1.0.md) — approved design authority. The full P0.1 work breakdown P0.1-00 through P0.1-12 is preserved in Section 12 below; P0.1 implementation and verification state is tracked separately from P1.1 employee lifecycle work.
 
 > This is an implementation tracker, not a claim that every planned capability is complete. “Merged” means present in the repository baseline; it does not mean this document independently reran every test or verified production deployment.
 
@@ -25,8 +26,8 @@ The existing HR foundation and payroll workspace are in place. The next phase is
 | Employee skills and production linkage | Implemented | Preserve cross-module ownership |
 | Payroll, attendance, calendar, payslips and leave workflows | Implemented as the current payroll foundation; PF/PT/TDS remain manual/configured and non-certified | Add effective-dated statutory rules only after qualified compliance review |
 | Payroll-to-Finance reversal | **Implemented** — linked opposite journal is posted atomically with payroll reversal | Preserve journal linkage and regression coverage |
-| Attendance events/reconciliation/summary | **P0.1-05–07 verified; P0.1-08/09 implemented; P0.1-10 CI-verified on latest commit.** | P0.1-11 started: bounded scoped roster list/self APIs and grants; HR Attendance & Shifts workspace plus employee self-service Attendance route; initial roster/summary/raw-event/anomaly/correction/report and shift/assignment/break-rule screens; CI and acceptance pending |
-| P0.1 shift foundation | **Schema, resolver, shift catalog APIs, assignment APIs and roster-generation/override backend implemented** — migrations 016/017, effective-dated assignments, idempotent roster entries and immutable override history | Roster read/view UI, shift catalog UI and assignment UI remain pending |
+| Attendance events/reconciliation/summary | **P0.1-05–10 implemented; backend tests and tenant isolation pass on the 3 December integration head.** | P0.1-11 initial reports/UI slice is implemented and live-browser accepted for roster, attendance summaries/events, corrections, daily/monthly reports, supervisor overview, shift/break edits and department assignment. Package-level owner acceptance remains pending. |
+| P0.1 shift foundation | **Schema, resolver, shift catalog and break-rule APIs/UI, assignment APIs/UI, roster generation/override and roster read/self-service APIs/UI are present.** | Preserve effective-dated assignments, idempotent roster generation, immutable override history and branch/tenant timezone behavior; keep end-to-end acceptance coverage. |
 | Audit service integration | Implemented for the covered HR/P1 events | Expand the event catalogue as new capabilities are added |
 | Branch/team data scopes | **Implemented and extended to attendance read/write/import with historical effective-date checks** | Continue applying scope checks to every new HR/attendance endpoint; no legacy auto-backfill |
 | Granular feature/action authorization | **Exact route grants enforced; legacy wildcard fallback retired in migration 015** | Review and approve narrower role-specific access profiles; add explicit grants for every new protected route |
@@ -569,4 +570,42 @@ The roadmap's next HR lifecycle package is P1.1 Employee Onboarding. Implementat
 
 | Version | Date | Change |
 |---|---|---|
-| 1.32 | 3 December 2026 | Adds P1.1 employee onboarding specification and first implementation slice: case/checklist model, migration 029, scoped APIs, HR workspace tab and lifecycle/security regression tests. CI and owner acceptance pending. |
+| 1.32 | 3 December 2026 | Adds P1.1 employee onboarding specification and first implementation slice: case/checklist model, migration 029, scoped APIs, HR workspace tab and lifecycle/security regression tests. |
+
+
+---
+
+## 12. P0.1 — Complete workforce-foundation subtopic register
+
+**Scope rule:** P0.1 consists of all work packages P0.1-00 through P0.1-12. This index is carried forward in full; moving to P1.1 Employee Onboarding does not close, replace, rename or remove any P0.1 work package. The approved technical scope remains [P0.1 Architecture & MVP Implementation Specification v1.0](NEXORA_HR_P0.1_ARCHITECTURE_SPECIFICATION_v1.0.md), Section 19.
+
+| ID | Subtopic | Required scope / deliverable | Current implementation and verification state |
+|---|---|---|---|
+| **P0.1-00** | Baseline verification | Re-run baseline CI; verify timezone and attendance DELETE fixes; verify branch/team scope on attendance routes; verify employment-period payroll counters (AUD-05–AUD-08). | **Complete / CI-verified.** AUD-05–AUD-08 verification evidence remains in this document's audit history. |
+| **P0.1-01** | Schema and migrations | Persist shift types, break rules, shift assignments, roster entries and workforce policy versions; then add attendance events/import batches, anomalies, corrections, overtime/comp-leave and payroll daily snapshots through subsequent migrations. | **Implemented across the P0.1 migration series.** Latest PostgreSQL tenant migration and provisioning CI passed on integration head `3772dfeadafb31d463bba8900ed1122242afc0e0`. Keep migration upgrade, fresh-provisioning and rollback checks with every schema change. |
+| **P0.1-02** | Shift catalog | Shift type create/read/update/deactivate; break-rule create/read/update/deactivate; immutable identifiers, schedule validation, permissions and audit. | **Backend and UI implemented; CI-verified.** The live acceptance flow edited a shift and its break rule successfully. |
+| **P0.1-03** | Assignment engine | Department defaults, employee-specific overrides, effective dates, branch constraints, conflict validation, successor revisions and assignment ending. | **Backend and UI implemented; CI-verified.** Live acceptance created a department-default shift assignment; retain effective-date and scope regressions. |
+| **P0.1-04** | Roster engine | Idempotent roster generation, scheduled/weekly-off/holiday/cancelled outcomes, date-specific overrides, payroll freeze guards and immutable override history. | **Generation/override backend implemented and CI-verified.** Roster read/self-service APIs and UI are tracked with P0.1-11; live acceptance verified the roster view. |
+| **P0.1-05** | Timezone engine | Branch IANA timezone with tenant fallback, local work-date boundaries, overnight shift handling, UTC storage, DST gap/ambiguity rejection and branch-scoped import context. | **Implemented and CI-verified** in the backend workstream; preserve branch-aware context and selected-import-timezone behavior. |
+| **P0.1-06** | Attendance event intake | Manual, employee self-service and Excel raw event ingestion; import batches; idempotency and atomicity; compatibility with existing daily summaries. | **Implemented and CI-verified.** Raw-event and import regression tests pass; live acceptance verified attendance event visibility. |
+| **P0.1-07** | Attendance reconciliation | Tenant-configured source tolerance, source comparison, anomaly queue, scoped review, resolution and false-positive decisions without last-write-wins mutation. | **Implemented and CI-verified.** Tenant-policy-driven comparison and auditable anomaly decisions remain distinct from daily summary projection. |
+| **P0.1-08** | Attendance summary and correction | Daily summary projection/revisions, missing-punch and invalid-sequence exceptions, reviewed correction/void workflow, source-event supersession and projection refresh. | **Backend implemented; included in the passing backend suite.** Correction UI/API flow is included in the live acceptance slice. Daily status/late/absence policy remains governed by approved decisions and deferrals; do not invent extra attendance rules. |
+| **P0.1-09** | Overtime and compensatory leave | Overtime candidate calculation, supervisor approval, separate HR verification, payable gating and configured compensatory-leave credit behavior. | **Backend implemented; included in passing backend tests.** Do not treat a candidate as payable before the approved supervisor and HR verification chain; report/UI acceptance remains part of P0.1-11. |
+| **P0.1-10** | Payroll integration | Shift-aware payroll readiness, divisor compatibility/safety guard, daily payroll snapshots, blocking exceptions, reproducible inputs, controlled supersession/revisions and Finance posting/reversal integrity. | **CI-verified; business acceptance remains a separate gate.** Backend, Finance regressions, PostgreSQL migration/provisioning and the latest integrated CI passed. |
+| **P0.1-11** | Reports and UI | Roster, attendance, overtime and exception screens/reports; employee self-service; supervisor/team overview; shift/assignment/break-rule management. | **Initial UI/report slice CI-verified and live-browser accepted.** Acceptance covered roster, summary/raw events, corrections, daily/monthly reports, supervisor overview, shift/break edits and department assignment. Any remaining screen-level acceptance must be explicitly recorded rather than inferred from a smoke test. |
+| **P0.1-12** | Release hardening | Exact authorization, tenant isolation, audit, migration/provisioning, backend/frontend regression, browser acceptance and documentation. | **Current integration verification passed on 3 December 2026.** Owner/business acceptance and PR review/merge are still separate; PR #27 remains open and unmerged. |
+
+### P0.1 verification snapshot — 3 December 2026
+
+Primary pull-request CI evidence for branch head `3772dfeadafb31d463bba8900ed1122242afc0e0`:
+
+- [Minitally CI #1097 / 47071629398](https://github.com/AdiSarkale/remake-tally/actions/runs/47071629398) — **PASS**: backend tests, PostgreSQL tenant migrations/provisioning, TypeScript typecheck, production build, mock-API browser smoke and live P0.1-11 HR API/browser acceptance.
+- [Backend Tests #1839 / 47071629099](https://github.com/AdiSarkale/remake-tally/actions/runs/47071629099) — **PASS: 220 passed, 5 skipped, 7 warnings**.
+- [Backend tenant isolation #977 / 47071629116](https://github.com/AdiSarkale/remake-tally/actions/runs/47071629116) — **PASS: 220 passed, 5 skipped, 7 warnings**.
+- PostgreSQL tenant migration/provisioning job in Minitally CI — **PASS: 5 passed, 4 warnings**.
+- Live acceptance output confirmed: roster, summary/events, corrections, daily/monthly reports, supervisor view, shift/break edits and department assignment.
+
+**Boundary:** green CI verifies the tested integration snapshot, not production deployment or owner sign-off. P0.1 remains fully tracked as a 13-package scope. P1.1 Onboarding is additional Phase 2 work and is not a substitute for P0.1-00 through P0.1-12.
+
+
+| 1.33 | 3 December 2026 | Preserves the complete P0.1-00 through P0.1-12 work-package hierarchy in the tracker, refreshes package states and records passing 3 December backend, tenant-isolation, PostgreSQL, frontend and live HR acceptance CI. Keeps P1.1 onboarding separate from P0.1. |
