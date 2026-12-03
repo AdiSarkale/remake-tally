@@ -1,11 +1,12 @@
 # Nexora HR & Payroll — Implementation Status and Next Work
 
 **Document ID:** NEX-HR-STATUS-001  
-**Version:** 1.36  
+**Version:** 1.37  
 **Status:** Active implementation tracker  
 **Baseline:** 9 November 2026  
-**Last implementation update:** 3 December 2026  
+**Last implementation update:** 4 December 2026  
 **Integration branch:** `docs/hr-phase-2-implementation-status`  
+**Current branch head:** `c5ac383afcb4b982d1295912c38ab632d685cd56`  
 **Integration PR:** [#27](https://github.com/AdiSarkale/remake-tally/pull/27) — open, not merged into `main`  
 **Audience:** GodlyKO and Adi Sarkale  
 **Purpose:** One shared reference for completed HR/Payroll work, remaining gaps, implementation decisions, ownership, and verification. Both project contributors should read this before changing HR, Payroll, authorization, or related data models.
@@ -26,6 +27,7 @@ The existing HR foundation and payroll workspace are in place. The next phase is
 | Employee skills and production linkage | Implemented | Preserve cross-module ownership |
 | Payroll, attendance, calendar, payslips and leave workflows | Implemented as the current payroll foundation; PF/PT/TDS remain manual/configured and non-certified | Add effective-dated statutory rules only after qualified compliance review |
 | Payroll-to-Finance reversal | **Implemented** — linked opposite journal is posted atomically with payroll reversal | Preserve journal linkage and regression coverage |
+| Employee onboarding (P1.1) | **First implementation slice present; current branch-head backend, tenant-isolation, PostgreSQL migration/provisioning and frontend CI passed.** | Complete dedicated onboarding browser/manual acceptance and owner review; confirm the bounded HR/Admin approval model or specify configurable Core workflow integration. |
 | Attendance events/reconciliation/summary | **P0.1-05–10 implemented; backend tests and tenant isolation pass on the 3 December integration head.** | P0.1-11 initial reports/UI slice is implemented and live-browser accepted for roster, attendance summaries/events, corrections, daily/monthly reports, supervisor overview, shift/break edits and department assignment. Package-level owner acceptance remains pending. |
 | P0.1 shift foundation | **Schema, resolver, shift catalog and break-rule APIs/UI, assignment APIs/UI, roster generation/override and roster read/self-service APIs/UI are present.** | Preserve effective-dated assignments, idempotent roster generation, immutable override history and branch/tenant timezone behavior; keep end-to-end acceptance coverage. |
 | Audit service integration | Implemented for the covered HR/P1 events | Expand the event catalogue as new capabilities are added |
@@ -288,18 +290,20 @@ Before production use, every statutory rule, threshold, slab, contribution rate,
 
 ## 7. Recommended implementation order
 
-| Order | Work package | Reason |
-|---:|---|---|
-| 1 | Verify P0 branch integration and run full CI | Confirm migrations, tenant isolation, backend and frontend behavior |
-| 2 | Configure real branch and reporting-manager assignments | Existing employees are not auto-assigned |
-| 3 | Review and approve role-by-role feature/action matrix | Technical wildcard retirement is complete; business-level least-privilege tuning remains |
-| 4 | Reconcile legacy leave balances and run first monthly accrual | Prevent duplicate opening credits |
-| 5 | Decide whether monthly accrual should be scheduled | Current implementation is HR-triggered |
-| 6 | Specify Maharashtra statutory rule model and obtain compliance validation | PF/PT/TDS remain manual until qualified validation is complete |
-| 7 | Implement jurisdiction configuration and Maharashtra Configuration 1 | Make payroll jurisdiction-aware |
-| 8 | Extend branch/team scopes to future employee-backed exports and reports | Maintain consistent server-side scope enforcement |
+The baseline CI is now green on the current PR head. The remaining work is acceptance, tenant setup and the next approved HR lifecycle package—not another broad rewrite.
 
-This order may be adjusted if repository dependencies require it, but branch/team scopes must not be simulated with unreliable data and statutory rules must not be released without compliance validation.
+| Order | Work package | Reason / exit condition |
+|---:|---|---|
+| 1 | Close P0.1 operational acceptance | Complete the owner walkthrough for the attendance, roster, correction, overtime, payroll and reporting paths. Keep P0.1-00 through P0.1-12 in the tracker; CI success alone is not business sign-off. |
+| 2 | Provision the two demo tenants in a disposable demo environment | Run the dedicated seeder only after supplying two distinct, non-production tenant database targets and control-plane credentials; verify the resulting databases using the read-only reference. This has not yet been done. |
+| 3 | Complete P1.1 onboarding acceptance | Test create → checklist → submit → distinct reviewer approve/return → resubmit/cancel, placement scope, audit and retained history in a dedicated browser/manual walkthrough; obtain owner acceptance. |
+| 4 | Confirm P1.1 approval boundary | Decide whether explicit HR/Admin approvers are acceptable for the first SPW release. If configurable approver routing is required, specify and integrate the shared Core workflow engine before claiming tenant-configurable approvals. |
+| 5 | Specify P1.2 Employee Documents | Define metadata, upload/storage, access inheritance, versioning, expiry reminders, retention/deletion, audit and employee/HR access before implementation. Onboarding currently stores references only. |
+| 6 | Continue P1.3–P1.6 employee lifecycle | Transfer, promotion, separation and full/final settlement depend on effective-dated employment history, workflow authority and Payroll/Finance boundaries. |
+| 7 | Maintain authorization and leave operations | Review role-by-role grants, verify real branch/manager assignments, reconcile opening leave balances before accrual, and decide whether monthly accrual needs scheduling. |
+| 8 | Advance statutory payroll only after compliance review | PF/PT/TDS remain manual/non-certified; do not activate Maharashtra rules until authoritative rule research and qualified review are complete. |
+
+Do not treat CI, demo seed tests or synthetic data as proof of remote tenant provisioning, live customer acceptance or production readiness.
 
 ---
 
@@ -474,7 +478,7 @@ The roadmap is a proposed implementation sequence, not evidence that these featu
 - **Not included:** daily status override workflow, late/early/absence/half-day rules, detailed break-pay rules, overtime/compensatory leave, payroll snapshot/finalization integration, UI/reporting, evidence-file upload or payroll reopening. P0.1-10/11 remain owners of those integrations.
 - **Verification:** Fresh backend, tenant-isolation, PostgreSQL migration/provisioning, frontend and integrated CI have not yet been confirmed. Local clone/test execution was unavailable in this environment; the implementation branch must be validated by CI before being considered verified.
 
-**Next action:** P0.1-10 latest CI is green for backend, tenant isolation, PostgreSQL migration/provisioning, frontend typecheck/build and browser smoke; business acceptance remains pending. P0.1-11 implementation has started with roster read API and HR Attendance & Shifts UI; finish raw-event/correction self-service, break-rule management, scoped supervisor dashboards, report acceptance, real-browser/API integration and CI before marking complete. Do not implement deferred T-01 to T-14 by assumption.
+**Next action:** Treat the 3 December branch-head CI as green for the implemented P0.1/P1.1 code. Close the remaining P0.1 owner acceptance and disposable demo-tenant provisioning separately. For P1.1, add a dedicated onboarding browser/manual test and owner walkthrough; the current live browser acceptance covers P0.1-11 attendance/roster/reporting, not the onboarding UI. Resolve the HR/Admin-only reviewer limitation explicitly. Then move to the P1.2 Employee Documents specification. Keep deferred HR decisions deferred unless a new approved change request resolves them.
 
 ---
 
@@ -534,9 +538,9 @@ The roadmap is a proposed implementation sequence, not evidence that these featu
 \n| 1.30 | 27 November 2026 | P0.1-10 latest CI verification confirmed green; business acceptance remains pending. Starts P0.1-11 with bounded employee-scope roster read API, tenant roster-read grants, HR Attendance & Shifts workspace tabs for roster, summaries/raw events, anomalies, corrections, reports and shift/assignment management, plus browser smoke coverage. CI/acceptance pending. |\n\n| 1.31 | 27 November 2026 | Adds employee self-service roster API and route, own attendance summary/correction view and correction request/resubmission form; browser smoke added. P0.1-11 CI and acceptance pending. |\n
 
 
-## P1.1 — Employee Onboarding implementation addendum (3 December 2026)
+## P1.1 — Employee Onboarding implementation addendum (implementation 3 December; verification update 4 December 2026)
 
-**Status: In development — first bounded slice implemented; CI and owner acceptance pending.**
+**Status: First bounded slice implemented and automated-CI verified on the current PR head; not yet package-complete. Dedicated onboarding browser/manual acceptance and owner review remain pending.**
 
 The roadmap's next HR lifecycle package is P1.1 Employee Onboarding. Implementation is being carried on the existing `docs/hr-phase-2-implementation-status` integration branch; no new branch was created and PR #27 remains open/unmerged.
 
@@ -559,18 +563,37 @@ The roadmap's next HR lifecycle package is P1.1 Employee Onboarding. Implementat
 
 - This implementation stores a document evidence reference only; binary upload, retention and secure document access remain part of the shared Document Management/P1.2 work.
 - The repository still lacks a reusable tenant-configurable Core workflow engine. This slice uses explicit Admin/HR approval grants and requester/reviewer separation; it does not claim configurable approver routing, delegation or escalation.
-- P1.1 is not complete until the current CI cycle passes, browser acceptance and owner review are performed, and the configurable workflow dependency is addressed or explicitly accepted as a bounded release limitation.
+- P1.1 is not complete until a dedicated onboarding browser/manual walkthrough and owner review pass, and the fixed HR/Admin reviewer model is either explicitly accepted as a bounded first-release limitation or replaced by a specified tenant-configurable Core workflow integration.
 
 ### Verification record
 
 - First suite run found a test setup defect: the placement-overlap test submitted a case without completing its required starter checklist. The API correctly returned HTTP 409. The test now completes the required checklist before testing the overlap guard.
 - A further scope review found and fixed a potential branch-scope escalation: an employee being visible in the user's current branch is not sufficient to authorize an onboarding placement into another branch. The proposed department/branch/manager context is now checked against the actor's configured employee data scope; list filtering uses the onboarding placement scope.
 - Latest code commit when this addendum was written: `d484e79c72547800680aa3682e153615d0864d9e`.
-- Verification runs for that code commit are queued. Do not mark P1.1 CI-verified until backend, tenant isolation, PostgreSQL migration/provisioning, frontend build and browser acceptance complete successfully.
+- The onboarding code/test change is included in the current branch head `c5ac383afcb4b982d1295912c38ab632d685cd56`. Pull-request checks completed successfully on 4 December 2026 (India local date): Backend Tests, Minitally CI and Backend tenant isolation. See the verification snapshot below.
+- This does **not** constitute dedicated onboarding browser acceptance: the live FastAPI/SQLite browser job is explicitly the P0.1-11 roster/attendance/correction/reporting acceptance. The generic mock-API smoke is not recorded as an onboarding-specific scenario.
 
 | Version | Date | Change |
 |---|---|---|
 | 1.32 | 3 December 2026 | Adds P1.1 employee onboarding specification and first implementation slice: case/checklist model, migration 029, scoped APIs, HR workspace tab and lifecycle/security regression tests. |
+
+### 4 December 2026 — current branch-head verification snapshot
+
+Current branch head: `c5ac383afcb4b982d1295912c38ab632d685cd56` (the onboarding implementation/test commit `d484e79c72547800680aa3682e153615d0864d9e` is in its history). PR #27 remains **open, draft and unmerged**.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Backend Tests | **PASS — 224 passed, 5 skipped, 7 warnings** | [Run 47179464387](https://github.com/AdiSarkale/remake-tally/actions/runs/47179464387) |
+| Backend tenant isolation | **PASS — 224 passed, 5 skipped, 7 warnings** | [Run 47179464614](https://github.com/AdiSarkale/remake-tally/actions/runs/47179464614) |
+| PostgreSQL migrations/provisioning | **PASS — 5 passed, 4 warnings** | [Minitally CI run 47179464439](https://github.com/AdiSarkale/remake-tally/actions/runs/47179464439), `postgres-migrations` job; tenant upgrade includes `hr_onboarding_029` |
+| Frontend | **PASS** | Same Minitally CI run: TypeScript typecheck and production build passed |
+| Browser/API acceptance | **PASS for the P0.1-11 scope only** | Same Minitally CI run: mock-API smoke and live FastAPI + SQLite acceptance passed for login, roster, summary/events, corrections, daily/monthly reports, supervisor view, shift/break edits and department assignment |
+
+**Warnings to track:** Python/Pydantic, `passlib`/`crypt`, ReportLab and `datetime.utcnow()` deprecations; Recharts 2.x maintenance/deprecation warning; GitHub Actions Node 20 deprecation warning. They did not fail these runs.
+
+**Still open:** dedicated P1.1 onboarding browser acceptance; owner/business acceptance; configurable tenant approver routing (or explicit acceptance of the HR/Admin-only bounded flow); actual remote demo-tenant provisioning (`--apply` has not been run); P1.2 document upload and governed document lifecycle.
+
+Do not mark P1.1 complete or production-ready from these green CI results alone.
 
 
 ---
@@ -625,3 +648,4 @@ Primary pull-request CI evidence for branch head `3772dfeadafb31d463bba8900ed112
 | 1.34 | 3 December 2026 | Adds the isolated two-tenant HR demo seeder, synthetic P0.1 attendance/overtime/leave/payroll-preview scenarios, safety checks, operating guide and CI regression evidence. Explicitly records that remote tenant provisioning and full P0.1-11 owner acceptance remain pending. |
 | 1.35 | 3 December 2026 | Expands each demo tenant to 15 employee records and 14 logins, adds four P1.1 onboarding states and 15 checklist items, and adds cross-day seed-date idempotency plus a refusal to reseed after any payroll run. Records the latest CI runs as queued pending completion. |
 | 1.36 | 4 December 2026 | Adds a companion login and database verification reference with exact demo accounts, employee and onboarding roster, expected per-tenant record counts, scenario map, control-plane checks and read-only PostgreSQL verification queries. Links it from the demo runbook. |
+| 1.37 | 4 December 2026 | Confirms current branch-head CI is green: 224 backend tests passed (5 skipped), tenant isolation passed, PostgreSQL migration/provisioning passed (5 tests), frontend typecheck/build and P0.1-11 live browser acceptance passed. Corrects P1.1 to CI-verified but not owner/browser accepted; records current next steps and unchanged tenant-provisioning boundary. |
