@@ -357,7 +357,10 @@ def test_branch_scoped_hr_can_onboard_only_into_their_branch(db):
     db.commit()
 
     allowed = hr_onboarding.create_onboarding(
-        OnboardingCreate(employee_id=target.id, department="Production", branch_id=branch_a.id),
+        OnboardingCreate(
+            employee_id=target.id, department="Production",
+            branch_id=branch_a.id, manager_employee_id=actor.id,
+        ),
         db, user,
     )
     assert allowed["branch_id"] == branch_a.id
@@ -401,3 +404,29 @@ def test_branch_scoped_hr_can_onboard_only_into_their_branch(db):
             user,
         )
     assert cross_branch_reassignment.value.status_code == 403
+
+    outside_manager = models.Employee(
+        id="branch-onb-outside-manager", emp_code="B005", name="Outside Branch Manager",
+        employee_type="staff", department="Production", joining_date=date(2025, 1, 1), active=True,
+    )
+    manager_target = models.Employee(
+        id="branch-onb-manager-target", emp_code="B006", name="Manager Scope Target",
+        employee_type="staff", department="Production", joining_date=date(2026, 12, 10), active=True,
+    )
+    db.add_all([outside_manager, manager_target])
+    db.flush()
+    db.add(models.EmployeeOrgAssignment(
+        employee_id=outside_manager.id, branch_id=branch_b.id,
+        department="Production", valid_from=date(2025, 1, 1), created_by="seed",
+    ))
+    db.commit()
+    with pytest.raises(HTTPException) as manager_denied:
+        hr_onboarding.create_onboarding(
+            OnboardingCreate(
+                employee_id=manager_target.id, department="Production",
+                branch_id=branch_a.id, manager_employee_id=outside_manager.id,
+            ),
+            db,
+            user,
+        )
+    assert manager_denied.value.status_code == 403
