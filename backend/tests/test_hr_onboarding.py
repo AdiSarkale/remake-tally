@@ -254,6 +254,23 @@ def test_onboarding_cancel_requires_reason_and_preserves_employee_record(db):
     assert db.get(models.Employee, employee.id) is not None
 
 
+def test_hr_branch_directory_requires_its_own_exact_grant(db):
+    admin = _user(db, "branch-directory-admin", "branch-directory-admin", models.Role.admin)
+    db.flush()
+    dependency = inspect.signature(hr_onboarding.list_hr_branches).parameters["user"].default
+    assert isinstance(dependency, DependsParam)
+    with pytest.raises(HTTPException) as denied:
+        dependency.dependency(user=admin, db=db)
+    assert denied.value.status_code == 403
+
+    db.add(models.RolePermissionGrant(
+        role="Admin", module="hr", feature="branches", action="read",
+        data_scope="tenant", allowed=True, updated_by="test",
+    ))
+    db.commit()
+    assert dependency.dependency(user=admin, db=db) is admin
+
+
 def test_onboarding_routes_use_exact_core_feature_action_grants(db):
     admin = _user(db, "permission-admin", "permission-admin", models.Role.admin)
     db.flush()
