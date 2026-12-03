@@ -12,6 +12,7 @@ from app.hr_demo_seed import (
     TENANTS,
     DemoSeedSafetyError,
     seed_tenant_data,
+    _database_fingerprint,
 )
 
 
@@ -134,3 +135,12 @@ def test_hr_demo_seed_refuses_database_with_existing_erp_records():
     finally:
         db.close()
         engine.dispose()
+
+
+def test_database_fingerprint_ignores_credentials_and_connection_options():
+    first = "postgresql+psycopg://demo_user:secret-a@DB.EXAMPLE:5432/hr_demo?sslmode=require"
+    same_database = "postgresql://other_user:secret-b@db.example/hr_demo?sslmode=disable"
+    other_database = "postgresql://other_user:secret-b@db.example/hr_demo_beta"
+
+    assert _database_fingerprint(first) == _database_fingerprint(same_database)
+    assert _database_fingerprint(first) != _database_fingerprint(other_database)
