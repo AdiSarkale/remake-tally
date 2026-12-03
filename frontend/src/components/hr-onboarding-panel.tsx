@@ -37,6 +37,7 @@ export function HrOnboardingPanel({ canManage }: { canManage: boolean }) {
   const [form, setForm] = useState({ employee_id: "", department: "", designation: "", branch_id: "", manager_employee_id: "" });
   const [newItem, setNewItem] = useState<NewItem>({ category: "task", title: "", required: true });
   const [evidence, setEvidence] = useState<Record<string, string>>({});
+  const [waiverReason, setWaiverReason] = useState("");
   const [reason, setReason] = useState("");
 
   const selected = useMemo(() => cases.find((row) => row.id === selectedId) ?? null, [cases, selectedId]);
@@ -104,12 +105,12 @@ export function HrOnboardingPanel({ canManage }: { canManage: boolean }) {
     if (status === "completed" && item.category === "document" && !evidenceReference.trim()) {
       toast.error("Enter an evidence reference before completing a document item"); return;
     }
-    const waiverReason = status === "waived" ? reason.trim() : "";
-    if (status === "waived" && !waiverReason) { toast.error("Enter a reason before waiving this item"); return; }
+    const itemWaiverReason = status === "waived" ? waiverReason.trim() : "";
+    if (status === "waived" && !itemWaiverReason) { toast.error("Enter a reason before waiving this item"); return; }
     await mutate(() => api.patch("/hr/onboarding/" + selected!.id + "/checklist/" + item.id, {
-      status, evidence_reference: evidenceReference, waiver_reason: waiverReason,
+      status, evidence_reference: evidenceReference, waiver_reason: itemWaiverReason,
     }), status === "completed" ? "Checklist item completed" : "Checklist item waived");
-    setReason("");
+    setWaiverReason("");
   };
 
   const submitCase = async () => { if (selected) await mutate(() => api.post("/hr/onboarding/" + selected.id + "/submit"), "Onboarding submitted for approval"); };
@@ -192,6 +193,7 @@ export function HrOnboardingPanel({ canManage }: { canManage: boolean }) {
             </div>
             <div className="space-y-2">
               <h4 className="font-medium">Joining checklist</h4>
+              {canManage && ["in_progress", "returned"].includes(selected.status) ? <Input value={waiverReason} onChange={(event) => setWaiverReason(event.target.value)} placeholder="Waiver reason (required when waiving an item)" /> : null}
               {selected.checklist_items.map((item) => (
                 <div key={item.id} className="space-y-2 rounded-md border p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
