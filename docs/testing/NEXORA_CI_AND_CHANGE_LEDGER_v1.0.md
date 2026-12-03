@@ -344,11 +344,11 @@ The SQL examples are read-only and intentionally do not select password hashes, 
 
 **Repository:** `AdiSarkale/remake-tally`  
 **Branch:** `docs/hr-phase-2-implementation-status`  
-**Current branch head:** `c5ac383afcb4b982d1295912c38ab632d685cd56`  
+**CI-tested application-code SHA:** `c5ac383afcb4b982d1295912c38ab632d685cd56`  
 **Relevant P1.1 onboarding implementation/test commit:** `d484e79c72547800680aa3682e153615d0864d9e`  
 **Integration PR:** [#27](https://github.com/AdiSarkale/remake-tally/pull/27) — open, draft and unmerged into `main`.
 
-The following pull-request checks completed successfully on the current branch head (GitHub run timestamps: 3 December 2026 UTC; 4 December 2026 India local date):
+The following pull-request checks completed successfully on the CI-tested application-code SHA (GitHub run timestamps: 3 December 2026 UTC; 4 December 2026 India local date). The subsequent tracker/ledger commits changed only these Markdown documents; they did not change backend or frontend code:
 
 | Workflow | Result | Evidence |
 |---|---|---|
@@ -361,7 +361,7 @@ The following pull-request checks completed successfully on the current branch h
 
 ### Interpretation and limits
 
-- These checks validate the current PR branch snapshot, including the onboarding migration and backend tests. They do not mean the branch has been merged into `main` or deployed.
+- These checks validate the application-code snapshot at the stated SHA, including the onboarding migration and backend tests. The later status/ledger commits are documentation-only. They do not mean the branch has been merged into `main` or deployed.
 - The live browser/API acceptance is specifically the P0.1-11 attendance/roster/reporting slice. No dedicated P1.1 onboarding UI/browser walkthrough is evidenced by this CI cycle.
 - P1.1 backend tests cover onboarding lifecycle, required checklist enforcement, evidence references, reasons, self-approval denial, branch/data-scope checks, placement overlap, exact grants and tenant database separation.
 - P1.1 still uses explicit Admin/HR approval grants and distinct requester/reviewer enforcement. A reusable tenant-configurable Core workflow/approver engine is not present in the inspected repository.
