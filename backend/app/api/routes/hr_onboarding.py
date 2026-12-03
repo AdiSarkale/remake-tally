@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
@@ -22,6 +23,7 @@ from app.modules.hr.onboarding_schemas import (
 )
 
 router = APIRouter(prefix="/hr/onboarding", tags=["hr", "onboarding"])
+branches_router = APIRouter(prefix="/hr/branches", tags=["hr", "branches"])
 read_access = Depends(require_permission("hr", "employee_onboarding", "read", "tenant"))
 create_access = Depends(require_permission("hr", "employee_onboarding", "create", "tenant"))
 update_access = Depends(require_permission("hr", "employee_onboarding", "update", "tenant"))
@@ -29,6 +31,7 @@ submit_access = Depends(require_permission("hr", "employee_onboarding", "submit"
 approve_access = Depends(require_permission("hr", "employee_onboarding", "approve", "tenant"))
 return_access = Depends(require_permission("hr", "employee_onboarding", "return", "tenant"))
 cancel_access = Depends(require_permission("hr", "employee_onboarding", "cancel", "tenant"))
+branch_read_access = Depends(require_permission("hr", "branches", "read", "tenant"))
 
 
 def _employee_ids(
@@ -564,3 +567,40 @@ def cancel_onboarding(
     db.commit()
     db.refresh(row)
     return _case_out(db, row)
+
+
+
+class HRBranchReadOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    code: str
+    name: str
+    active: bool
+
+
+@branches_router.get("", response_model=list[HRBranchReadOut])
+def list_hr_branches(
+    db: Session = Depends(get_db),
+    user: models.User = branch_read_access,
+):
+    """List active branches visible within the caller's current employee scope."""
+    allowed = _employee_ids(db, user, "read", date.today())
+    query = db.query(models.HRBranch).filter(models.HRBranch.active.is_(True))
+    if allowed is None:
+        return query.order_by(models.HRBranch.code).all()
+    if not allowed:
+        return []
+    branch_rows = db.query(models.EmployeeOrgAssignment.branch_id).filter(
+        models.EmployeeOrgAssignment.employee_id.in_(allowed),
+        models.EmployeeOrgAssignment.valid_from <= date.today(),
+        or_(
+            models.EmployeeOrgAssignment.valid_to.is_(None),
+            models.EmployeeOrgAssignment.valid_to >= date.today(),
+        ),
+        models.EmployeeOrgAssignment.branch_id.is_not(None),
+    ).distinct().all()
+    branch_ids = [row[0] for row in branch_rows if row[0]]
+    if not branch_ids:
+        return []
+    return query.filter(models.HRBranch.id.in_(branch_ids)).order_by(models.HRBranch.code).all()
