@@ -687,7 +687,7 @@ def _seed_attendance_scenarios(
     )
 
     # Completed attendance with pre/post-shift work and an unpaid break; OT is calculated below.
-    self._seed_attendance_for_overtime(
+    _seed_attendance_for_overtime(
         db, prefix, today, employee_by_number[4], rosters.get(employee_by_number[4].id),
         users, shifts, breaks, status="candidate",
     )
@@ -813,15 +813,15 @@ def _seed_attendance_scenarios(
         log_audit(db, "demo.hr", "FALSE_POSITIVE", "hr_attendance_anomaly", false_positive_anomaly.id)
 
     # Overtime queue examples: pending Core approval, awaiting HR verification, and HR verified.
-    self._seed_attendance_for_overtime(
+    _seed_attendance_for_overtime(
         db, prefix, today, employee_by_number[7], rosters.get(employee_by_number[7].id),
         users, shifts, breaks, status="submitted",
     )
-    self._seed_attendance_for_overtime(
+    _seed_attendance_for_overtime(
         db, prefix, today, employee_by_number[9], rosters.get(employee_by_number[9].id),
         users, shifts, breaks, status="supervisor_approved",
     )
-    self._seed_attendance_for_overtime(
+    _seed_attendance_for_overtime(
         db, prefix, today, employee_by_number[11], rosters.get(employee_by_number[11].id),
         users, shifts, breaks, status="approved",
     )
