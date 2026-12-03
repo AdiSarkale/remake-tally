@@ -1165,8 +1165,13 @@ def _ensure_tenant(tenant: dict[str, str]) -> TenantCompany:
 
 
 def _database_fingerprint(database_url: str) -> str:
+    """Identify the physical database target without relying on credentials or URL options."""
     url = make_url(database_url)
-    return url.set(password="REDACTED").render_as_string(hide_password=True)
+    backend = url.get_backend_name().lower()
+    host = (url.host or "").strip().lower()
+    port = url.port or (5432 if backend == "postgresql" else "")
+    database = url.database or ""
+    return f"{backend}|{host}|{port}|{database}"
 
 
 def _seed_one_tenant(tenant: dict[str, str], database_url: str) -> dict[str, Any]:
@@ -1220,7 +1225,7 @@ def seed_tenant_data(
 
 def run(apply: bool = False) -> None:
     settings = get_settings()
-    if settings.environment.lower() == "production":
+    if settings.environment.strip().lower() in {"production", "prod"}:
         raise DemoSeedSafetyError("HR demo seeding is disabled in production.")
     if not apply:
         print("DRY RUN — no control-plane or tenant database was opened.")
