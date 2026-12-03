@@ -4,9 +4,9 @@
 **Version:** 1.37  
 **Status:** Active implementation tracker  
 **Baseline:** 9 November 2026  
-**Last implementation update:** 4 December 2026  
+**Last status update:** 4 December 2026  
 **Integration branch:** `docs/hr-phase-2-implementation-status`  
-**Current branch head:** `c5ac383afcb4b982d1295912c38ab632d685cd56`  
+**Latest CI-verified application-code SHA:** `c5ac383afcb4b982d1295912c38ab632d685cd56` (subsequent commits on this branch update tracking documents only)  
 **Integration PR:** [#27](https://github.com/AdiSarkale/remake-tally/pull/27) — open, not merged into `main`  
 **Audience:** GodlyKO and Adi Sarkale  
 **Purpose:** One shared reference for completed HR/Payroll work, remaining gaps, implementation decisions, ownership, and verification. Both project contributors should read this before changing HR, Payroll, authorization, or related data models.
@@ -579,7 +579,7 @@ The roadmap's next HR lifecycle package is P1.1 Employee Onboarding. Implementat
 
 ### 4 December 2026 — current branch-head verification snapshot
 
-Current branch head: `c5ac383afcb4b982d1295912c38ab632d685cd56` (the onboarding implementation/test commit `d484e79c72547800680aa3682e153615d0864d9e` is in its history). PR #27 remains **open, draft and unmerged**.
+CI-tested application-code SHA: `c5ac383afcb4b982d1295912c38ab632d685cd56` (the onboarding implementation/test commit `d484e79c72547800680aa3682e153615d0864d9e` is in its history). The status and CI-ledger commits that follow it modify documentation only. PR #27 remains **open, draft and unmerged**.
 
 | Check | Result | Evidence |
 |---|---|---|
