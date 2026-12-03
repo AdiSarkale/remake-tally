@@ -91,6 +91,19 @@ def upgrade() -> None:
                     "allowed": True,
                     "updated_by": "migration:hr_onboarding_029",
                 })
+    for role in ("Admin", "HR"):
+        key = (role, "hr", "branches", "read", "tenant")
+        if key not in existing:
+            rows.append({
+                "id": str(uuid.uuid4()),
+                "role": role,
+                "module": "hr",
+                "feature": "branches",
+                "action": "read",
+                "data_scope": "tenant",
+                "allowed": True,
+                "updated_by": "migration:hr_onboarding_029",
+            })
     if rows:
         op.bulk_insert(grants, rows)
 
