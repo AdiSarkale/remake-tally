@@ -1,5 +1,5 @@
 """Regression tests for the isolated two-tenant Nexora HR demo dataset."""
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -89,7 +89,7 @@ def test_two_hr_demo_tenants_have_isolated_complete_repeatable_data():
             # The seed's original tenant-local as-of date must be reused
             # even when an operator reruns the command on a later calendar day.
             again = seed_tenant_data(
-                db, TENANTS[index], today=today + __import__("datetime").timedelta(days=1)
+                db, TENANTS[index], today=today + timedelta(days=1)
             )
             after = {
                 "employees": db.query(models.Employee).count(),
