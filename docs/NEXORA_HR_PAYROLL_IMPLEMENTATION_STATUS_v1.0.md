@@ -1,7 +1,7 @@
 # Nexora HR & Payroll — Implementation Status and Next Work
 
 **Document ID:** NEX-HR-STATUS-001  
-**Version:** 1.35  
+**Version:** 1.36  
 **Status:** Active implementation tracker  
 **Baseline:** 9 November 2026  
 **Last implementation update:** 3 December 2026  
@@ -599,7 +599,7 @@ The roadmap's next HR lifecycle package is P1.1 Employee Onboarding. Implementat
 
 **Implementation status: seeder, guide and automated regression coverage added; remote demo tenant databases have not been provisioned in this session.**
 
-- Seeder: `backend/app/hr_demo_seed.py`; dedicated tests: `backend/tests/test_hr_demo_seed.py`; operating guide: [Nexora HR Two-Tenant Demo Dataset Guide](testing/NEXORA_HR_TWO_TENANT_DEMO_DATASET_GUIDE_v1.0.md).
+- Seeder: `backend/app/hr_demo_seed.py`; dedicated tests: `backend/tests/test_hr_demo_seed.py`; operating guide: [Nexora HR Two-Tenant Demo Dataset Guide](testing/NEXORA_HR_TWO_TENANT_DEMO_DATASET_GUIDE_v1.0.md); login/verification reference: [Nexora HR Demo Login and Database Verification Reference](testing/NEXORA_HR_DEMO_LOGIN_AND_DATABASE_REFERENCE_v1.0.md).
 - Tenant Alpha: `NEXORA-HR-A`; Tenant Beta: `NEXORA-HR-B`. The seed uses two separately configured tenant database URLs and rejects matching physical database targets.
 - Each tenant contains **15 employee records and 14 login accounts**: 11 active staff with employee-linked Operator accounts, four onboarding employee records without logins, plus Admin, HR and Finance accounts. Each has two branches, four departments, reporting assignments, employee skills, salary profiles, four shifts and break rules, department defaults, an employee-specific shift, and a 14-day roster horizon.
 - Scenario data includes current-month attendance history, source discrepancies (open/resolved/false-positive), submitted/returned/applied/rejected corrections, overtime candidate/submitted/supervisor-approved/HR-verified states, compensatory-leave credit, leave balances/requests and payroll-preview attendance inputs. P1.1 onboarding includes four cases (in progress, pending approval, returned, completed) and 15 task/document checklist items; the completed case has an effective-dated organization placement and salary profile.
@@ -624,3 +624,4 @@ Primary pull-request CI evidence for branch head `3772dfeadafb31d463bba8900ed112
 | 1.33 | 3 December 2026 | Preserves the complete P0.1-00 through P0.1-12 work-package hierarchy in the tracker, refreshes package states and records passing 3 December backend, tenant-isolation, PostgreSQL, frontend and live HR acceptance CI. Keeps P1.1 onboarding separate from P0.1. |
 | 1.34 | 3 December 2026 | Adds the isolated two-tenant HR demo seeder, synthetic P0.1 attendance/overtime/leave/payroll-preview scenarios, safety checks, operating guide and CI regression evidence. Explicitly records that remote tenant provisioning and full P0.1-11 owner acceptance remain pending. |
 | 1.35 | 3 December 2026 | Expands each demo tenant to 15 employee records and 14 logins, adds four P1.1 onboarding states and 15 checklist items, and adds cross-day seed-date idempotency plus a refusal to reseed after any payroll run. Records the latest CI runs as queued pending completion. |
+| 1.36 | 4 December 2026 | Adds a companion login and database verification reference with exact demo accounts, employee and onboarding roster, expected per-tenant record counts, scenario map, control-plane checks and read-only PostgreSQL verification queries. Links it from the demo runbook. |
