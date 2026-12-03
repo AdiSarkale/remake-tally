@@ -297,7 +297,8 @@ The dataset also includes current-month attendance history, import batch/source 
 
 - Production and `prod` environments are refused.
 - Tenant URL targets are compared by backend/host/port/database, independent of credentials and URL options.
-- Both tenant databases must be distinct; non-demo users/employees/branches, unrelated ERP/customer transactions, or any existing payroll run, including drafts stop the seed.
+- Both tenant databases must be distinct; non-demo users/employees/branches, unrelated ERP/customer/Finance master or transaction records, or any existing payroll run, including drafts, stop the seed.
+- The original seed as-of date is persisted in the tenant-local workforce policy and reused on later-day reruns. Legacy seed policies without that marker are rejected rather than guessed.
 - Seeded data is synthetic; no real employee/identity/bank data is used.
 - Backend Tests #1848 / run `47174850027`: **PASS — 223 passed, 5 skipped, 7 warnings**.
 - Backend tenant isolation #982 / run `47174850085`: **PASS**.
