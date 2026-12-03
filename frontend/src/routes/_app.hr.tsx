@@ -18,6 +18,7 @@ import { LeavePanel } from "@/components/hr-leave-panel";
 import { AuthorizationPanel } from "@/components/hr-authorization-panel";
 import { OvertimePanel } from "@/components/hr-overtime-panel";
 import { HrAttendanceWorkspace } from "@/components/hr-attendance-workspace";
+import { HrOnboardingPanel } from "@/components/hr-onboarding-panel";
 
 export const Route = createFileRoute("/_app/hr")({
   head: () => ({
@@ -39,7 +40,7 @@ function HrPage() {
   const [showInactive, setShowInactive] = useState(false);
   const query = H.useEmployees(showInactive);
   const employeeTypes = H.useEmployeeTypes();
-  const [activeTab, setActiveTab] = useState<"employees" | "types" | "codes" | "payroll" | "leave" | "overtime" | "attendance" | "access">("employees");
+  const [activeTab, setActiveTab] = useState<"employees" | "types" | "codes" | "payroll" | "leave" | "overtime" | "attendance" | "onboarding" | "access">("employees");
   const orders = H.useProductionOrders();
   const create = H.useCreateEmployee();
   const update = H.useUpdateEmployee();
@@ -89,9 +90,10 @@ function HrPage() {
         <Button size="sm" variant={activeTab === "leave" ? "default" : "outline"} role="tab" aria-selected={activeTab === "leave"} onClick={() => setActiveTab("leave")}>Leave</Button>
         <Button size="sm" variant={activeTab === "overtime" ? "default" : "outline"} role="tab" aria-selected={activeTab === "overtime"} onClick={() => setActiveTab("overtime")}>Overtime & Comp-Off</Button>
         {canEdit ? <Button size="sm" variant={activeTab === "attendance" ? "default" : "outline"} role="tab" aria-selected={activeTab === "attendance"} onClick={() => setActiveTab("attendance")}>Attendance & Shifts</Button> : null}
+        {canEdit ? <Button size="sm" variant={activeTab === "onboarding" ? "default" : "outline"} role="tab" aria-selected={activeTab === "onboarding"} onClick={() => setActiveTab("onboarding")}>Onboarding</Button> : null}
         {canManageAccess ? <Button size="sm" variant={activeTab === "access" ? "default" : "outline"} role="tab" aria-selected={activeTab === "access"} onClick={() => setActiveTab("access")}>Access Control</Button> : null}
       </div>
-      {activeTab === "types" ? <EmployeeTypesPanel canEdit={canEdit} /> : activeTab === "codes" ? <EmployeeCodeConfigPanel canEdit={canEdit} /> : activeTab === "payroll" ? <PayrollPanel canEdit={canEdit} username={profile?.username ?? ""} />  : activeTab === "leave" ? <LeavePanel canManage={canEdit} username={profile?.username ?? ""} /> : activeTab === "overtime" ? <OvertimePanel canManage={canEdit} /> : activeTab === "attendance" ? <HrAttendanceWorkspace canManage={canEdit} /> : activeTab === "access" && canManageAccess ? <AuthorizationPanel /> : <>
+      {activeTab === "onboarding" ? <HrOnboardingPanel canManage={canEdit} /> : activeTab === "types" ? <EmployeeTypesPanel canEdit={canEdit} /> : activeTab === "codes" ? <EmployeeCodeConfigPanel canEdit={canEdit} /> : activeTab === "payroll" ? <PayrollPanel canEdit={canEdit} username={profile?.username ?? ""} />  : activeTab === "leave" ? <LeavePanel canManage={canEdit} username={profile?.username ?? ""} /> : activeTab === "overtime" ? <OvertimePanel canManage={canEdit} /> : activeTab === "attendance" ? <HrAttendanceWorkspace canManage={canEdit} /> : activeTab === "access" && canManageAccess ? <AuthorizationPanel /> : <>
       <div className="flex flex-wrap items-start justify-between gap-3"><PageHeader title="Employees" description="Employee codes are system-generated. Skills drive automatic operation assignment on production orders." />{canEdit ? <Button size="sm" variant="outline" onClick={() => setShowInactive((value) => !value)}>{showInactive ? "Hide inactive" : "Show historical employees"}</Button> : null}</div>
       <QueryTable
         query={query}
