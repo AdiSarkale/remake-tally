@@ -263,50 +263,56 @@ Minitally CI job-level evidence:
 
 ---
 
-## 12. P0.1-11 two-tenant HR demonstration dataset — 3 December 2026
+## 12. P0.1-11 two-tenant HR and P1.1 onboarding demonstration dataset — 3 December 2026
 
 **Branch:** `docs/hr-phase-2-implementation-status`  
-**Code/test head:** `80b4ae8ec6a26337acab4c024f0bd313c5da2997`  
+**Code/test commit:** `e90a99f4130d0dd938d8e42d56bfb8175e5e1f1f`  
 **PR:** [#27](https://github.com/AdiSarkale/remake-tally/pull/27) — remains open and unmerged.
 
 ### Added
 
 - `backend/app/hr_demo_seed.py` — dedicated `--dry-run` / `--apply` seeder for two independent tenant databases. It does not use or modify the generic ERP demo reset.
-- `backend/tests/test_hr_demo_seed.py` — isolated two-database seed, record linkage, scenario-status, repeatability, unrelated ERP-data rejection and physical database target comparison tests.
+- `backend/tests/test_hr_demo_seed.py` — isolated two-database seed, employee/login linkage, P0.1 and onboarding scenario states, later-day repeatability, unrelated ERP/Finance data rejection, payroll-preview refusal and physical database target comparison tests.
 - `docs/testing/NEXORA_HR_TWO_TENANT_DEMO_DATASET_GUIDE_v1.0.md` — tenant configuration, demo logins, scenario index, invocation and safety instructions.
 
 ### Dataset shape
 
 | Per tenant | Seeded quantity |
 |---|---:|
-| Employee records with linked logins | 12 |
-| Total login accounts | 15 |
+| Employee records | 15 (11 active staff + 4 onboarding employees) |
+| Login accounts | 14 (11 linked employee accounts + Admin + HR + Finance) |
+| Employee-linked accounts for onboarding candidates | 0 (intentionally not provisioned by P1.1) |
 | Branches | 2 |
 | Departments | 4 |
 | Shift types | 4 |
 | Roster horizon | 14 calendar days |
-| Leave types | 3 |
-| Leave requests | 3 |
+| Leave types / requests | 3 / 3 |
 | Attendance correction states | submitted / returned / applied / rejected |
 | Overtime states | candidate / submitted / supervisor-approved / HR-verified |
 | Source anomaly states | open / resolved / false-positive |
+| Onboarding cases | 4 (in progress / pending approval / returned / completed) |
+| Onboarding checklist items | 15 |
 
-The dataset also includes current-month attendance history, import batch/source records, salary profiles, effective-dated organization and shift assignments, break rules, workforce/overtime policy versions, supervisor/HOD links, leave balances, and payroll-preview attendance inputs. No payroll run is pre-created or finalized; HR can create a preview during the walkthrough.
+The dataset also includes current-month attendance history, import batch/source records, employee skills, salary profiles, effective-dated organization and shift assignments, break rules, workforce/overtime policy versions, supervisor/HOD links, leave balances, compensatory-leave credit and payroll-preview attendance inputs. No payroll run is pre-created; HR can prepare a draft preview during the walkthrough.
 
-### Safety and test evidence
+### Safety
 
 - Production and `prod` environments are refused.
 - Tenant URL targets are compared by backend/host/port/database, independent of credentials and URL options.
-- Both tenant databases must be distinct; non-demo users/employees/branches, unrelated ERP/customer/Finance master or transaction records, or any existing payroll run, including drafts, stop the seed.
-- The original seed as-of date is persisted in the tenant-local workforce policy and reused on later-day reruns. Legacy seed policies without that marker are rejected rather than guessed.
-- Seeded data is synthetic; no real employee/identity/bank data is used.
-- Backend Tests #1848 / run `47174850027`: **PASS — 223 passed, 5 skipped, 7 warnings**.
-- Backend tenant isolation #982 / run `47174850085`: **PASS**.
-- Minitally CI #1108 / run `47174849942`: **PASS** — backend, PostgreSQL tenant migration/provisioning, TypeScript typecheck, production build, mock browser smoke and live P0.1-11 HR browser acceptance all passed.
+- Both tenant databases must be distinct; non-demo users/employees/branches, unrelated ERP/customer/Finance master or transaction records, or any existing payroll run (including a draft preview) stop the seed.
+- The first seed's as-of date is persisted in the tenant-local workforce policy and reused on later-day reruns. Legacy seed policies without that marker are rejected rather than guessed.
+- Any existing payroll run, including a draft, blocks reseeding; this prevents a payroll preview from becoming stale underneath the operator.
+- Seeded data is synthetic; no real employee/identity/bank data is used. Four onboarding candidates intentionally have no login credentials.
+
+### Verification state
+
+- Earlier green baseline at commit `80b4ae8ec6a26337acab4c024f0bd313c5da2997`: Backend Tests #1848 / run `47174850027` **PASS — 223 passed, 5 skipped, 7 warnings**; Backend tenant isolation #982 / run `47174850085` **PASS**; Minitally CI #1108 / run `47174849942` **PASS**, including PostgreSQL tenant migration/provisioning, frontend typecheck/build, mock browser smoke and live P0.1-11 browser acceptance.
+- The cross-day as-of anchor and expanded P1.1 onboarding scenarios were added after that baseline.
+- Latest checks for the expanded dataset at the time of this ledger update: Backend Tests #1849 / run `47177144286`, Minitally CI #1111 / run `47177144403`, Backend tenant isolation #983 / run `47177144290` — **QUEUED / not yet verified**. Do not interpret the earlier green baseline as verification of these later changes.
 
 ### Provisioning boundary
 
-The automated tests seed two isolated in-memory SQLite databases. They do **not** provision the two remote demo tenant databases. The `--apply` command has not been executed because dedicated disposable tenant database URLs and control-plane credentials were not configured in this session. The implementation is ready for environment configuration and a controlled seed run; database provisioning must be separately evidenced.
+Automated tests seed two separate in-memory SQLite databases. They do **not** provision the two remote demo tenant databases. The `--apply` command has not been executed because dedicated disposable tenant database URLs and control-plane credentials were not configured in this session. Database provisioning must be separately evidenced.
 
-**P0.1-11 is not thereby marked complete.** This dataset supports its screen/API testing and owner walkthrough; remaining UI acceptance, business acceptance and release sign-off remain separate gates.
+**P0.1-11 and P1.1 are not thereby marked complete.** This dataset supports their screen/API testing and owner walkthrough; remaining UI acceptance, business acceptance and release sign-off remain separate gates.
 
