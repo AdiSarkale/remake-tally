@@ -256,12 +256,12 @@ def list_onboarding(
 ):
     if from_date and to_date and to_date < from_date:
         raise HTTPException(422, "Onboarding date range is invalid")
-    allowed = _employee_ids(db, user, "read", date.today())
+    predicates = _onboarding_scope_predicates(db, user, date.today())
     query = db.query(HROnboardingCase)
-    if allowed is not None:
-        if not allowed:
+    if predicates is not None:
+        if not predicates:
             return []
-        query = query.filter(HROnboardingCase.employee_id.in_(allowed))
+        query = query.filter(or_(*predicates))
     if employee_id:
         query = query.filter(HROnboardingCase.employee_id == employee_id)
     if status_filter:
