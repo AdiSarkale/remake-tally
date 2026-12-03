@@ -107,7 +107,7 @@ The command prints the resulting counts and the shared demo password. Select the
 - Existing non-demo employee, user or branch records cause the seed to stop.
 - Existing ERP/customer records (parties, products, raw materials, purchase orders, production orders, invoices or Finance journals) cause the seed to stop.
 - The company settings must identify a demo company.
-- Any non-draft/frozen payroll run causes the seed to stop.
+- Any existing payroll run, including a draft preview, causes the seed to stop.
 - Re-running before payroll is frozen is idempotent: it reuses stable codes and source references instead of duplicating data.
 - The seeder never deletes or resets ERP records. Do not use `python -m app.seed --reset-demo` as an HR demo reset.
 - This dataset uses synthetic names and illustrative salary amounts. Do not substitute actual employee, identity, bank or statutory payroll data.
