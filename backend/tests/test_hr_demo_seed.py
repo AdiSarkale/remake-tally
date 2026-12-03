@@ -144,3 +144,28 @@ def test_database_fingerprint_ignores_credentials_and_connection_options():
 
     assert _database_fingerprint(first) == _database_fingerprint(same_database)
     assert _database_fingerprint(first) != _database_fingerprint(other_database)
+
+
+def test_hr_demo_seed_refuses_to_reseed_after_a_draft_payroll_preview_exists():
+    engine, db = _new_database()
+    try:
+        today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+        db.add(
+            models.HRPayrollRun(
+                year=today.year,
+                month=today.month,
+                status="draft",
+                created_by="demo.hr",
+                revision=1,
+            )
+        )
+        db.commit()
+
+        with pytest.raises(DemoSeedSafetyError, match="already has a payroll run"):
+            seed_tenant_data(db, TENANTS[0], today=today)
+
+        assert db.query(models.Employee).count() == 0
+        assert db.query(models.HRPayrollRun).count() == 1
+    finally:
+        db.close()
+        engine.dispose()
