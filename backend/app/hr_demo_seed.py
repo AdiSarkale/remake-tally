@@ -143,6 +143,7 @@ def _assert_demo_target(db: Session, tenant: dict[str, str]) -> None:
         "purchase_orders": db.query(models.PurchaseOrder).count(),
         "production_orders": db.query(models.ProductionOrder).count(),
         "invoices": db.query(models.Invoice).count(),
+        "finance_accounts": db.query(models.FinanceAccount).count(),
         "finance_journals": db.query(models.FinanceJournalEntry).count(),
     }
     populated_erp_tables = [name for name, count in unrelated_erp_counts.items() if count]
@@ -152,13 +153,11 @@ def _assert_demo_target(db: Session, tenant: dict[str, str]) -> None:
             "refusing to mix the HR demo with ERP demo or customer records."
         )
 
-    frozen_runs = db.query(models.HRPayrollRun).filter(
-        models.HRPayrollRun.status.in_(("prepared", "approved", "finalized", "locked", "reversed"))
-    ).count()
-    if frozen_runs:
+    existing_payroll_runs = db.query(models.HRPayrollRun).count()
+    if existing_payroll_runs:
         raise DemoSeedSafetyError(
-            f"{tenant['code']} already has a frozen payroll run. Do not reseed "
-            "or mutate attendance after payroll preparation."
+            f"{tenant['code']} already has a payroll run. Use a fresh disposable "
+            "demo tenant to seed again; do not change attendance underneath a payroll preview."
         )
 
 
