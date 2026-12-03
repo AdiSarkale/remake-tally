@@ -157,3 +157,50 @@ The backend suite reported seven warnings, including Pydantic configuration depr
 **PASS — the original repeated Minitally CI failure is fixed and verified on `c4f22a8`.** The code SHA tested by CI is `c4f22a893d81ae46574bde2f2726c7c6570dcfca`. This ledger was updated afterward in a documentation-only commit; no application code changed after the tested SHA.
 
 PR #27 remains open and unmerged. No merge to `main` has been performed.
+
+
+---
+
+## 10. P1.1 Employee Onboarding — implementation and CI cycle (3 December 2026)
+
+**Tracked branch:** `docs/hr-phase-2-implementation-status`  
+**PR:** [#27 — existing HR integration PR](https://github.com/AdiSarkale/remake-tally/pull/27) — remains open and unmerged.  
+**Latest code commit recorded for this cycle:** `d484e79c72547800680aa3682e153615d0864d9e`.
+
+### Changes made
+
+| Area | Files | Change |
+|---|---|---|
+| Specification | `docs/NEXORA_HR_P1.1_ONBOARDING_SPEC_v1.0.md` | Scope, state model, data fields, APIs, permission model, acceptance criteria and explicit exclusions |
+| Persistence | `backend/app/modules/hr/onboarding_models.py`, `backend/alembic/versions/hr_onboarding_029.py`, `backend/app/models.py` | Onboarding case/checklist tables and exact HR/Admin grants; migration follows revision 028 |
+| API | `backend/app/modules/hr/onboarding_schemas.py`, `backend/app/api/routes/hr_onboarding.py`, `backend/app/main.py` | Tenant-local create/read/checklist/submit/approve/return/cancel routes with scope checks and audit |
+| Frontend | `frontend/src/components/hr-onboarding-panel.tsx`, `frontend/src/routes/_app.hr.tsx`, `frontend/src/lib/api/types.ts` | HR Onboarding tab, starter checklist, document reference, approval/return/cancel actions |
+| Tests | `backend/tests/test_hr_onboarding.py`, `backend/tests/test_hr_permissions.py` | Lifecycle, validation, scope, self-approval, placement and tenant separation tests; migration-head assertion |
+
+### Failure found and correction
+
+The first backend test run reported **1 failed, 217 passed, 5 skipped, 7 warnings**. The failing test attempted to submit a newly created onboarding case while its required checklist items were still pending. The API correctly rejected the submission with HTTP 409. The test was corrected to complete task items and provide document evidence references before submitting; production validation was not weakened.
+
+A further authorization review found that checking only the employee's current branch could allow a branch-scoped user to propose a placement in another branch. The backend guard now evaluates the proposed onboarding placement against the caller's configured scope, and a regression test covers an employee already visible in Branch A being proposed for Branch B.
+
+### Verification runs for code commit `d484e79c`
+
+| Workflow | Run | Status when recorded | Link |
+|---|---:|---|---|
+| Minitally CI (pull request) | #1068 / 47070034691 | QUEUED | [GitHub Actions](https://github.com/AdiSarkale/remake-tally/actions/runs/47070034691) |
+| Backend Tests (pull request) | #1814 / 47070034765 | QUEUED | [GitHub Actions](https://github.com/AdiSarkale/remake-tally/actions/runs/47070034765) |
+| Backend tenant isolation (pull request) | #963 / 47070034817 | QUEUED | [GitHub Actions](https://github.com/AdiSarkale/remake-tally/actions/runs/47070034817) |
+| Minitally CI (push) | #1067 / 47070027035 | QUEUED | [GitHub Actions](https://github.com/AdiSarkale/remake-tally/actions/runs/47070027035) |
+| Backend Tests (push) | #1813 / 47070027091 | QUEUED | [GitHub Actions](https://github.com/AdiSarkale/remake-tally/actions/runs/47070027091) |
+
+These runs are duplicate push/pull-request triggers for the same code SHA. Use the pull-request runs as the review evidence.
+
+**Verification status: PENDING.** No P1.1 CI pass is claimed yet. After the runs complete, append their actual conclusions, test counts, migration/provisioning outcome, frontend build, Playwright/browser result and any warnings. Do not overwrite this failure history.
+
+### Acceptance boundaries still open
+
+- Real-tenant/manual owner walkthrough.
+- Configurable approver resolution through a reusable Core workflow engine (not present in the inspected repository).
+- Actual document upload and governed document lifecycle (P1.2 / shared Document Management).
+- Future integration with employee account provisioning, employee separation and full/final settlement.
+
