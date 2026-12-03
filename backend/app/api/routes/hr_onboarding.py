@@ -147,6 +147,15 @@ def _get_item(db: Session, case_id: str, item_id: str) -> HROnboardingChecklistI
     return row
 
 
+def _assert_existing_employee_scope(
+    db: Session, user: models.User, employee_id: str, action: str, as_of_date: date,
+) -> None:
+    """Authorize looking up an existing employee against their current organization scope."""
+    allowed = _employee_ids(db, user, action, as_of_date)
+    if allowed is not None and employee_id not in allowed:
+        raise HTTPException(403, "Employee is outside your configured access scope")
+
+
 def _assert_case_scope(
     db: Session, user: models.User, row: HROnboardingCase, action: str,
 ) -> None:
@@ -309,7 +318,7 @@ def create_onboarding(
         manager = db.get(models.Employee, payload.manager_employee_id)
         if manager is None or not manager.active:
             raise HTTPException(422, "Select an active reporting manager")
-        _assert_employee_scope(db, user, manager.id, "read", employee.joining_date)
+        _assert_existing_employee_scope(db, user, manager.id, "read", employee.joining_date)
     overlap = db.query(models.EmployeeOrgAssignment).filter(
         models.EmployeeOrgAssignment.employee_id == employee.id,
         or_(
