@@ -1,0 +1,466 @@
+"""HR onboarding case, checklist, approval and organisation-placement APIs."""
+from __future__ import annotations
+
+from datetime import date, datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import and_, or_
+from sqlalchemy.orm import Session
+
+from app import models
+from app.api.deps import employee_scope_ids, require_permission
+from app.db.session import get_db
+from app.modules.core.audit import log_audit
+from app.modules.hr.onboarding_models import HROnboardingCase, HROnboardingChecklistItem
+from app.modules.hr.onboarding_schemas import (
+    OnboardingCaseOut,
+    OnboardingChecklistItemCreate,
+    OnboardingChecklistItemOut,
+    OnboardingChecklistItemUpdate,
+    OnboardingCreate,
+    OnboardingReasonIn,
+)
+
+router = APIRouter(prefix="/hr/onboarding", tags=["hr", "onboarding"])
+read_access = Depends(require_permission("hr", "employee_onboarding", "read", "tenant"))
+create_access = Depends(require_permission("hr", "employee_onboarding", "create", "tenant"))
+update_access = Depends(require_permission("hr", "employee_onboarding", "update", "tenant"))
+submit_access = Depends(require_permission("hr", "employee_onboarding", "submit", "tenant"))
+approve_access = Depends(require_permission("hr", "employee_onboarding", "approve", "tenant"))
+return_access = Depends(require_permission("hr", "employee_onboarding", "return", "tenant"))
+cancel_access = Depends(require_permission("hr", "employee_onboarding", "cancel", "tenant"))
+
+
+def _employee_ids(
+    db: Session, user: models.User, action: str, as_of_date: date,
+) -> set[str] | None:
+    values = employee_scope_ids(
+        db, user, "hr", "employees", action, as_of_date=as_of_date,
+    )
+    return None if values is None else set(values)
+
+
+def _assert_employee_scope(
+    db: Session, user: models.User, employee_id: str, action: str, as_of_date: date,
+) -> None:
+    allowed = _employee_ids(db, user, action, as_of_date)
+    if allowed is not None and employee_id not in allowed:
+        raise HTTPException(403, "Employee is outside your configured access scope for the onboarding effective date")
+
+
+def _get_case(db: Session, case_id: str) -> HROnboardingCase:
+    row = db.get(HROnboardingCase, case_id)
+    if row is None:
+        raise HTTPException(404, "Onboarding case not found")
+    return row
+
+
+def _get_item(db: Session, case_id: str, item_id: str) -> HROnboardingChecklistItem:
+    row = db.query(HROnboardingChecklistItem).filter_by(
+        id=item_id, onboarding_id=case_id,
+    ).first()
+    if row is None:
+        raise HTTPException(404, "Onboarding checklist item not found")
+    return row
+
+
+def _assert_case_scope(
+    db: Session, user: models.User, row: HROnboardingCase, action: str,
+) -> None:
+    _assert_employee_scope(db, user, row.employee_id, action, row.joining_date)
+
+
+def _case_out(db: Session, row: HROnboardingCase, *, include_items: bool = True) -> dict:
+    employee = db.get(models.Employee, row.employee_id)
+    if employee is None:
+        raise HTTPException(409, "Onboarding employee reference is unavailable")
+    items = db.query(HROnboardingChecklistItem).filter_by(
+        onboarding_id=row.id,
+    ).order_by(HROnboardingChecklistItem.sort_order, HROnboardingChecklistItem.created_at, HROnboardingChecklistItem.id).all() if include_items else []
+    return {
+        "id": row.id,
+        "employee_id": row.employee_id,
+        "employee_code": employee.emp_code,
+        "employee_name": employee.name,
+        "joining_date": row.joining_date,
+        "department": row.department,
+        "designation": row.designation,
+        "branch_id": row.branch_id,
+        "manager_employee_id": row.manager_employee_id,
+        "status": row.status,
+        "created_by": row.created_by,
+        "submitted_by": row.submitted_by,
+        "submitted_at": row.submitted_at,
+        "decided_by": row.decided_by,
+        "decided_at": row.decided_at,
+        "decision_reason": row.decision_reason,
+        "completed_at": row.completed_at,
+        "cancelled_at": row.cancelled_at,
+        "cancellation_reason": row.cancellation_reason,
+        "created_at": row.created_at,
+        "updated_at": row.updated_at,
+        "checklist_items": [
+            {
+                "id": item.id,
+                "onboarding_id": item.onboarding_id,
+                "category": item.category,
+                "title": item.title,
+                "description": item.description,
+                "required": item.required,
+                "status": item.status,
+                "evidence_reference": item.evidence_reference,
+                "waiver_reason": item.waiver_reason,
+                "completed_by": item.completed_by,
+                "completed_at": item.completed_at,
+                "sort_order": item.sort_order,
+                "created_at": item.created_at,
+                "updated_at": item.updated_at,
+            }
+            for item in items
+        ],
+    }
+
+
+def _assert_editable(row: HROnboardingCase) -> None:
+    if row.status not in {"in_progress", "returned"}:
+        raise HTTPException(409, "Onboarding checklist can only be changed while in progress or returned")
+
+
+def _validate_placement(
+    db: Session, row: HROnboardingCase,
+) -> tuple[models.Employee, models.HRBranch | None, models.Employee | None]:
+    employee = db.get(models.Employee, row.employee_id)
+    if employee is None or not employee.active:
+        raise HTTPException(409, "Onboarding employee must remain active until approval")
+    branch = None
+    if row.branch_id:
+        branch = db.get(models.HRBranch, row.branch_id)
+        if branch is None or not branch.active:
+            raise HTTPException(409, "The proposed onboarding branch does not exist or is inactive")
+    manager = None
+    if row.manager_employee_id:
+        if row.manager_employee_id == row.employee_id:
+            raise HTTPException(422, "An employee cannot be their own reporting manager")
+        manager = db.get(models.Employee, row.manager_employee_id)
+        if manager is None or not manager.active:
+            raise HTTPException(409, "The proposed reporting manager does not exist or is inactive")
+    overlap = db.query(models.EmployeeOrgAssignment).filter(
+        models.EmployeeOrgAssignment.employee_id == row.employee_id,
+        or_(
+            models.EmployeeOrgAssignment.valid_to.is_(None),
+            models.EmployeeOrgAssignment.valid_to >= row.joining_date,
+        ),
+    ).first()
+    if overlap is not None:
+        raise HTTPException(409, "Employee already has an organisation assignment overlapping the onboarding start date")
+    return employee, branch, manager
+
+
+@router.get("", response_model=list[OnboardingCaseOut])
+def list_onboarding(
+    status_filter: str | None = Query(default=None, pattern="^(in_progress|pending_approval|returned|completed|cancelled)$"),
+    employee_id: str | None = None,
+    from_date: date | None = None,
+    to_date: date | None = None,
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0, le=1000000),
+    db: Session = Depends(get_db),
+    user: models.User = read_access,
+):
+    if from_date and to_date and to_date < from_date:
+        raise HTTPException(422, "Onboarding date range is invalid")
+    allowed = _employee_ids(db, user, "read", date.today())
+    query = db.query(HROnboardingCase)
+    if allowed is not None:
+        if not allowed:
+            return []
+        query = query.filter(HROnboardingCase.employee_id.in_(allowed))
+    if employee_id:
+        query = query.filter(HROnboardingCase.employee_id == employee_id)
+    if status_filter:
+        query = query.filter(HROnboardingCase.status == status_filter)
+    if from_date:
+        query = query.filter(HROnboardingCase.joining_date >= from_date)
+    if to_date:
+        query = query.filter(HROnboardingCase.joining_date <= to_date)
+    rows = query.order_by(
+        HROnboardingCase.joining_date.desc(),
+        HROnboardingCase.created_at.desc(),
+        HROnboardingCase.id.desc(),
+    ).offset(offset).limit(limit).all()
+    return [_case_out(db, row) for row in rows]
+
+
+@router.post("", response_model=OnboardingCaseOut, status_code=201)
+def create_onboarding(
+    payload: OnboardingCreate,
+    db: Session = Depends(get_db),
+    user: models.User = create_access,
+):
+    employee = db.get(models.Employee, payload.employee_id)
+    if employee is None:
+        raise HTTPException(404, "Employee not found")
+    if not employee.active or employee.joining_date is None:
+        raise HTTPException(409, "Onboarding requires an active employee with a joining date")
+    _assert_employee_scope(db, user, employee.id, "update", employee.joining_date)
+    if db.query(HROnboardingCase.id).filter_by(employee_id=employee.id).first():
+        raise HTTPException(409, "An onboarding case already exists for this employee")
+    department = payload.department.strip()
+    if not department:
+        raise HTTPException(422, "Department is required")
+    if payload.branch_id:
+        branch = db.get(models.HRBranch, payload.branch_id)
+        if branch is None or not branch.active:
+            raise HTTPException(422, "Select an active branch")
+    if payload.manager_employee_id:
+        if payload.manager_employee_id == employee.id:
+            raise HTTPException(422, "An employee cannot be their own reporting manager")
+        manager = db.get(models.Employee, payload.manager_employee_id)
+        if manager is None or not manager.active:
+            raise HTTPException(422, "Select an active reporting manager")
+        _assert_employee_scope(db, user, manager.id, "read", employee.joining_date)
+    overlap = db.query(models.EmployeeOrgAssignment).filter(
+        models.EmployeeOrgAssignment.employee_id == employee.id,
+        or_(
+            models.EmployeeOrgAssignment.valid_to.is_(None),
+            models.EmployeeOrgAssignment.valid_to >= employee.joining_date,
+        ),
+    ).first()
+    if overlap is not None:
+        raise HTTPException(409, "Employee already has an organisation assignment overlapping the onboarding start date")
+    row = HROnboardingCase(
+        employee_id=employee.id,
+        joining_date=employee.joining_date,
+        department=department,
+        designation=payload.designation.strip() or employee.designation,
+        branch_id=payload.branch_id,
+        manager_employee_id=payload.manager_employee_id,
+        status="in_progress",
+        created_by=user.username,
+    )
+    db.add(row)
+    db.flush()
+    for item in payload.checklist_items:
+        db.add(HROnboardingChecklistItem(
+            onboarding_id=row.id,
+            category=item.category,
+            title=item.title.strip(),
+            description=item.description.strip(),
+            required=item.required,
+            sort_order=item.sort_order,
+        ))
+    log_audit(
+        db, user.username, "CREATE", "hr_onboarding",
+        f"case={row.id}; employee={employee.emp_code}; joining_date={row.joining_date}; department={department}",
+    )
+    db.commit()
+    db.refresh(row)
+    return _case_out(db, row)
+
+
+@router.get("/{case_id}", response_model=OnboardingCaseOut)
+def get_onboarding(
+    case_id: str,
+    db: Session = Depends(get_db),
+    user: models.User = read_access,
+):
+    row = _get_case(db, case_id)
+    _assert_case_scope(db, user, row, "read")
+    return _case_out(db, row)
+
+
+@router.post("/{case_id}/checklist", response_model=OnboardingCaseOut)
+def add_checklist_item(
+    case_id: str,
+    payload: OnboardingChecklistItemCreate,
+    db: Session = Depends(get_db),
+    user: models.User = update_access,
+):
+    row = _get_case(db, case_id)
+    _assert_case_scope(db, user, row, "update")
+    _assert_editable(row)
+    item = HROnboardingChecklistItem(
+        onboarding_id=row.id,
+        category=payload.category,
+        title=payload.title.strip(),
+        description=payload.description.strip(),
+        required=payload.required,
+        sort_order=payload.sort_order,
+    )
+    db.add(item)
+    log_audit(
+        db, user.username, "CREATE", "hr_onboarding_checklist",
+        f"case={row.id}; item={item.title}; category={item.category}; required={item.required}",
+    )
+    db.commit()
+    db.refresh(row)
+    return _case_out(db, row)
+
+
+@router.patch("/{case_id}/checklist/{item_id}", response_model=OnboardingChecklistItemOut)
+def update_checklist_item(
+    case_id: str,
+    item_id: str,
+    payload: OnboardingChecklistItemUpdate,
+    db: Session = Depends(get_db),
+    user: models.User = update_access,
+):
+    row = _get_case(db, case_id)
+    _assert_case_scope(db, user, row, "update")
+    _assert_editable(row)
+    item = _get_item(db, row.id, item_id)
+    if payload.status == "waived" and not payload.waiver_reason:
+        raise HTTPException(422, "A waiver reason is required")
+    if payload.status == "completed" and item.category == "document" and not payload.evidence_reference:
+        raise HTTPException(422, "A completed document checklist item requires an evidence reference")
+    if payload.status != "waived" and payload.waiver_reason:
+        raise HTTPException(422, "Waiver reason is only valid when the item is waived")
+    item.status = payload.status
+    item.evidence_reference = payload.evidence_reference
+    item.waiver_reason = payload.waiver_reason
+    if payload.status == "completed":
+        item.completed_by = user.username
+        item.completed_at = datetime.now(timezone.utc)
+    elif payload.status == "waived":
+        item.completed_by = user.username
+        item.completed_at = datetime.now(timezone.utc)
+    else:
+        item.completed_by = None
+        item.completed_at = None
+    log_audit(
+        db, user.username, "UPDATE", "hr_onboarding_checklist",
+        f"case={row.id}; item={item.id}; status={item.status}; evidence_reference={bool(item.evidence_reference)}; waiver_reason={item.waiver_reason}",
+    )
+    db.commit()
+    db.refresh(item)
+    return {
+        "id": item.id, "onboarding_id": item.onboarding_id,
+        "category": item.category, "title": item.title, "description": item.description,
+        "required": item.required, "status": item.status,
+        "evidence_reference": item.evidence_reference, "waiver_reason": item.waiver_reason,
+        "completed_by": item.completed_by, "completed_at": item.completed_at,
+        "sort_order": item.sort_order, "created_at": item.created_at, "updated_at": item.updated_at,
+    }
+
+
+@router.post("/{case_id}/submit", response_model=OnboardingCaseOut)
+def submit_onboarding(
+    case_id: str,
+    db: Session = Depends(get_db),
+    user: models.User = submit_access,
+):
+    row = _get_case(db, case_id)
+    _assert_case_scope(db, user, row, "update")
+    if row.status not in {"in_progress", "returned"}:
+        raise HTTPException(409, "Only an in-progress or returned onboarding case can be submitted")
+    items = db.query(HROnboardingChecklistItem).filter_by(onboarding_id=row.id).all()
+    missing = [
+        item.title for item in items
+        if item.required and (
+            item.status == "pending"
+            or (item.category == "document" and item.status == "completed" and not item.evidence_reference.strip())
+        )
+    ]
+    if missing:
+        raise HTTPException(409, "Required onboarding checklist items are incomplete: " + ", ".join(missing[:10]))
+    now = datetime.now(timezone.utc)
+    row.status = "pending_approval"
+    row.submitted_by = user.username
+    row.submitted_at = now
+    row.decided_by = None
+    row.decided_at = None
+    row.decision_reason = ""
+    log_audit(db, user.username, "SUBMIT", "hr_onboarding", f"case={row.id}; employee={row.employee_id}")
+    db.commit()
+    db.refresh(row)
+    return _case_out(db, row)
+
+
+@router.post("/{case_id}/approve", response_model=OnboardingCaseOut)
+def approve_onboarding(
+    case_id: str,
+    db: Session = Depends(get_db),
+    user: models.User = approve_access,
+):
+    row = _get_case(db, case_id)
+    _assert_case_scope(db, user, row, "update")
+    if row.status != "pending_approval":
+        raise HTTPException(409, "Only a pending onboarding case can be approved")
+    if row.submitted_by == user.username:
+        raise HTTPException(403, "The onboarding requester cannot approve their own submission")
+    employee, _branch, _manager = _validate_placement(db, row)
+    placement = models.EmployeeOrgAssignment(
+        employee_id=employee.id,
+        branch_id=row.branch_id,
+        manager_employee_id=row.manager_employee_id,
+        department=row.department,
+        valid_from=row.joining_date,
+        created_by=user.username,
+    )
+    db.add(placement)
+    employee.department = row.department
+    employee.designation = row.designation
+    now = datetime.now(timezone.utc)
+    row.status = "completed"
+    row.decided_by = user.username
+    row.decided_at = now
+    row.completed_at = now
+    row.decision_reason = "Approved"
+    log_audit(
+        db, user.username, "APPROVE", "hr_onboarding",
+        f"case={row.id}; employee={employee.emp_code}; org_assignment_effective={row.joining_date}; department={row.department}; branch={row.branch_id}; manager={row.manager_employee_id}",
+    )
+    log_audit(
+        db, user.username, "CREATE", "employee_org_assignment",
+        f"employee={employee.emp_code}; onboarding_case={row.id}; valid_from={row.joining_date}",
+    )
+    log_audit(
+        db, user.username, "UPDATE", "employee",
+        f"employee={employee.emp_code}; onboarding_case={row.id}; department={row.department}; designation={row.designation}",
+    )
+    db.commit()
+    db.refresh(row)
+    return _case_out(db, row)
+
+
+@router.post("/{case_id}/return", response_model=OnboardingCaseOut)
+def return_onboarding(
+    case_id: str,
+    payload: OnboardingReasonIn,
+    db: Session = Depends(get_db),
+    user: models.User = return_access,
+):
+    row = _get_case(db, case_id)
+    _assert_case_scope(db, user, row, "update")
+    if row.status != "pending_approval":
+        raise HTTPException(409, "Only a pending onboarding case can be returned")
+    if row.submitted_by == user.username:
+        raise HTTPException(403, "The onboarding requester cannot return their own submission")
+    row.status = "returned"
+    row.decided_by = user.username
+    row.decided_at = datetime.now(timezone.utc)
+    row.decision_reason = payload.reason
+    log_audit(db, user.username, "RETURN", "hr_onboarding", f"case={row.id}; reason={payload.reason}")
+    db.commit()
+    db.refresh(row)
+    return _case_out(db, row)
+
+
+@router.post("/{case_id}/cancel", response_model=OnboardingCaseOut)
+def cancel_onboarding(
+    case_id: str,
+    payload: OnboardingReasonIn,
+    db: Session = Depends(get_db),
+    user: models.User = cancel_access,
+):
+    row = _get_case(db, case_id)
+    _assert_case_scope(db, user, row, "update")
+    if row.status not in {"in_progress", "returned"}:
+        raise HTTPException(409, "Only an in-progress or returned onboarding case can be cancelled")
+    row.status = "cancelled"
+    row.cancelled_at = datetime.now(timezone.utc)
+    row.cancellation_reason = payload.reason
+    log_audit(db, user.username, "CANCEL", "hr_onboarding", f"case={row.id}; reason={payload.reason}")
+    db.commit()
+    db.refresh(row)
+    return _case_out(db, row)
