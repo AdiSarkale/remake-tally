@@ -53,6 +53,10 @@ def _grants(db: Session, roles=("Admin", "HR")):
                 role=role, module="hr", feature="employees",
                 action=action, data_scope="tenant", allowed=True, updated_by="test",
             ))
+        db.add(models.RolePermissionGrant(
+            role=role, module="hr", feature="branches",
+            action="read", data_scope="tenant", allowed=True, updated_by="test",
+        ))
     db.flush()
 
 
@@ -364,6 +368,8 @@ def test_branch_scoped_hr_can_onboard_only_into_their_branch(db):
         db, user,
     )
     assert allowed["branch_id"] == branch_a.id
+    visible_branches = hr_onboarding.list_hr_branches(db, user)
+    assert [row.id for row in visible_branches] == [branch_a.id]
     assert [row["id"] for row in hr_onboarding.list_onboarding(
         status_filter=None, employee_id=None, from_date=None, to_date=None,
         limit=50, offset=0, db=db, user=user,
