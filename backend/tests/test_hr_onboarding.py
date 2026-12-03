@@ -378,3 +378,26 @@ def test_branch_scoped_hr_can_onboard_only_into_their_branch(db):
             db, user,
         )
     assert denied.value.status_code == 403
+
+    assigned_employee = models.Employee(
+        id="branch-onb-already-assigned", emp_code="B004", name="Already Assigned",
+        employee_type="staff", department="Production", joining_date=date(2026, 12, 10), active=True,
+    )
+    db.add(assigned_employee)
+    db.flush()
+    db.add(models.EmployeeOrgAssignment(
+        employee_id=assigned_employee.id, branch_id=branch_a.id,
+        department="Production", valid_from=date(2026, 1, 1), created_by="seed",
+    ))
+    db.commit()
+    with pytest.raises(HTTPException) as cross_branch_reassignment:
+        hr_onboarding.create_onboarding(
+            OnboardingCreate(
+                employee_id=assigned_employee.id,
+                department="Production",
+                branch_id=branch_b.id,
+            ),
+            db,
+            user,
+        )
+    assert cross_branch_reassignment.value.status_code == 403
