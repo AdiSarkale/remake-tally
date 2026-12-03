@@ -86,7 +86,7 @@ def _assert_employee_scope(
 ) -> None:
     scope = _scope_context(db, user, action, as_of_date)
     allowed = scope["allowed"]
-    if allowed is None or employee_id in allowed:
+    if allowed is None:
         return
     scopes = scope["scopes"]
     if "self" in scopes and employee_id == scope["actor_id"]:
@@ -119,8 +119,6 @@ def _onboarding_scope_predicates(db: Session, user: models.User, as_of_date: dat
     if scope["allowed"] is None:
         return None
     predicates = []
-    if scope["allowed"]:
-        predicates.append(HROnboardingCase.employee_id.in_(scope["allowed"]))
     if "self" in scope["scopes"] and scope["actor_id"]:
         predicates.append(HROnboardingCase.employee_id == scope["actor_id"])
     if "department" in scope["scopes"] and scope["actor_department"]:
