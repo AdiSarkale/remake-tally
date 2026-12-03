@@ -40,12 +40,97 @@ def _employee_ids(
     return None if values is None else set(values)
 
 
-def _assert_employee_scope(
-    db: Session, user: models.User, employee_id: str, action: str, as_of_date: date,
-) -> None:
+def _scope_context(db: Session, user: models.User, action: str, as_of_date: date) -> dict:
+    """Resolve the actor's current employee scope for existing and proposed placements."""
     allowed = _employee_ids(db, user, action, as_of_date)
-    if allowed is not None and employee_id not in allowed:
-        raise HTTPException(403, "Employee is outside your configured access scope for the onboarding effective date")
+    grants = db.query(models.RolePermissionGrant).filter_by(
+        role=user.role.value, module="hr", feature="employees", action=action,
+    ).all()
+    scopes = {grant.data_scope for grant in grants if grant.allowed}
+    link = db.query(models.EmployeeUserLink).filter_by(user_id=user.id).first()
+    actor = db.get(models.Employee, link.employee_id) if link else None
+    actor_assignment = None
+    if actor is not None:
+        rows = db.query(models.EmployeeOrgAssignment).filter(
+            models.EmployeeOrgAssignment.employee_id == actor.id,
+            models.EmployeeOrgAssignment.valid_from <= as_of_date,
+            or_(
+                models.EmployeeOrgAssignment.valid_to.is_(None),
+                models.EmployeeOrgAssignment.valid_to >= as_of_date,
+            ),
+        ).all()
+        if len(rows) == 1:
+            actor_assignment = rows[0]
+    return {
+        "allowed": allowed,
+        "scopes": scopes,
+        "actor_id": actor.id if actor else None,
+        "actor_department": (
+            actor_assignment.department if actor_assignment and actor_assignment.department
+            else actor.department if actor else ""
+        ),
+        "actor_branch_id": actor_assignment.branch_id if actor_assignment else None,
+    }
+
+
+def _assert_employee_scope(
+    db: Session,
+    user: models.User,
+    employee_id: str,
+    action: str,
+    as_of_date: date,
+    *,
+    department: str | None = None,
+    branch_id: str | None = None,
+    manager_employee_id: str | None = None,
+) -> None:
+    scope = _scope_context(db, user, action, as_of_date)
+    allowed = scope["allowed"]
+    if allowed is None or employee_id in allowed:
+        return
+    scopes = scope["scopes"]
+    if "self" in scopes and employee_id == scope["actor_id"]:
+        return
+    if (
+        "department" in scopes
+        and department
+        and scope["actor_department"]
+        and department.strip().casefold() == scope["actor_department"].strip().casefold()
+    ):
+        return
+    if (
+        "branch" in scopes
+        and branch_id
+        and scope["actor_branch_id"]
+        and branch_id == scope["actor_branch_id"]
+    ):
+        return
+    if (
+        "team" in scopes
+        and manager_employee_id
+        and (manager_employee_id == scope["actor_id"] or manager_employee_id in allowed)
+    ):
+        return
+    raise HTTPException(403, "Employee is outside your configured access scope for the onboarding effective date")
+
+
+def _onboarding_scope_predicates(db: Session, user: models.User, as_of_date: date):
+    scope = _scope_context(db, user, "read", as_of_date)
+    if scope["allowed"] is None:
+        return None
+    predicates = []
+    if scope["allowed"]:
+        predicates.append(HROnboardingCase.employee_id.in_(scope["allowed"]))
+    if "self" in scope["scopes"] and scope["actor_id"]:
+        predicates.append(HROnboardingCase.employee_id == scope["actor_id"])
+    if "department" in scope["scopes"] and scope["actor_department"]:
+        predicates.append(HROnboardingCase.department.ilike(scope["actor_department"]))
+    if "branch" in scope["scopes"] and scope["actor_branch_id"]:
+        predicates.append(HROnboardingCase.branch_id == scope["actor_branch_id"])
+    if "team" in scope["scopes"] and scope["actor_id"]:
+        team_ids = set(scope["allowed"] or []) | {scope["actor_id"]}
+        predicates.append(HROnboardingCase.manager_employee_id.in_(team_ids))
+    return predicates
 
 
 def _get_case(db: Session, case_id: str) -> HROnboardingCase:
@@ -67,7 +152,7 @@ def _get_item(db: Session, case_id: str, item_id: str) -> HROnboardingChecklistI
 def _assert_case_scope(
     db: Session, user: models.User, row: HROnboardingCase, action: str,
 ) -> None:
-    _assert_employee_scope(db, user, row.employee_id, action, row.joining_date)
+    _assert_employee_scope(\n        db, user, row.employee_id, action, row.joining_date,\n        department=row.department, branch_id=row.branch_id,\n        manager_employee_id=row.manager_employee_id,\n    )
 
 
 def _case_out(db: Session, row: HROnboardingCase, *, include_items: bool = True) -> dict:
@@ -202,7 +287,7 @@ def create_onboarding(
         raise HTTPException(404, "Employee not found")
     if not employee.active or employee.joining_date is None:
         raise HTTPException(409, "Onboarding requires an active employee with a joining date")
-    _assert_employee_scope(db, user, employee.id, "update", employee.joining_date)
+    _assert_employee_scope(\n        db, user, employee.id, "update", employee.joining_date,\n        department=payload.department, branch_id=payload.branch_id,\n        manager_employee_id=payload.manager_employee_id,\n    )
     if db.query(HROnboardingCase.id).filter_by(employee_id=employee.id).first():
         raise HTTPException(409, "An onboarding case already exists for this employee")
     department = payload.department.strip()
