@@ -179,3 +179,21 @@ This initial slice does not implement tenant-configurable approver selection. It
 ## 12. Definition of done
 
 This package remains **In development** until implementation, UI, backend and scope regression tests, tenant-isolation tests, PostgreSQL migration CI, browser acceptance, documentation and owner review pass. Passing CI alone does not constitute owner acceptance.
+
+
+---
+
+## 13. Implementation update — 3 December 2026
+
+The first P1.1 implementation slice has been added on the existing HR integration branch:
+
+- Onboarding case/checklist SQLAlchemy models and migration `hr_onboarding_029`.
+- Exact Admin/HR feature/action grants, tenant-local API routes and backend employee-scope checks.
+- Approval requires a different reviewer from the submitter. Approval creates the joining-date organisation placement and updates Employee department/designation transactionally.
+- The HR workspace now has an Onboarding tab with starter checklist items, evidence references, completion/waiver, submit, approve, return and cancel actions.
+- Regression tests cover lifecycle, data validation, tenant database separation, self-approval, placement overlap and branch-scope restrictions.
+
+A backend test initially failed because the test fixture skipped completing required checklist items; the test was corrected. A separate scope review hardened branch authorization so an employee's existing visibility in one branch does not authorize onboarding placement in another branch.
+
+**Latest code commit:** `d484e79c72547800680aa3682e153615d0864d9e`.  
+**CI status:** queued at time of update; this specification does not mark P1.1 verified or owner-accepted. See [the CI ledger](testing/NEXORA_CI_AND_CHANGE_LEDGER_v1.0.md) for exact runs and their final outcomes.
