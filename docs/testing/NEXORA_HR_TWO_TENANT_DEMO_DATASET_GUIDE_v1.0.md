@@ -96,7 +96,7 @@ After confirming both connection strings point to separate, disposable demo data
 python -m app.hr_demo_seed --apply
 ```
 
-The command registers/provisions the two tenant records if needed, applies the current tenant Alembic migration head through the existing provisioning service, then seeds each tenant database.
+For a tenant code not yet registered in the control plane, the command registers the tenant and the existing provisioning service runs its Alembic migration chain. An already-registered tenant must already be `ready` and migrated to the current tenant schema head; this command does not fleet-migrate existing tenants. It then seeds each tenant database.
 
 The command prints the resulting counts and the shared demo password. Select the appropriate company/tenant code at login to switch between Alpha and Beta.
 
