@@ -370,6 +370,7 @@ def _seed_workforce_policy(
             "configuration": {
                 "attendance_source_error_margin_minutes": 10,
                 "holiday_roster_precedence": "holiday_overrides_roster",
+                "demo_seed_as_of_date": today.isoformat(),
             },
             "created_by": "demo.hr",
         },
@@ -1196,6 +1197,25 @@ def seed_tenant_data(
     """Seed one already-provisioned, isolated tenant; safe to call repeatedly."""
     today = today or datetime.now(ZoneInfo(TIMEZONE)).date()
     _assert_demo_target(db, tenant)
+
+    # Freeze the synthetic scenario date on the tenant-local policy record.
+    # A later-day rerun therefore reuses the original as-of date instead of
+    # creating overlapping effective assignments or shifting demo scenarios.
+    seeded_policy = db.query(models.HRWorkforcePolicyVersion).filter_by(
+        version_code="DEMO-WORKFORCE-2026-01"
+    ).one_or_none()
+    if seeded_policy is not None:
+        seeded_date = (seeded_policy.configuration or {}).get("demo_seed_as_of_date")
+        if not seeded_date:
+            raise DemoSeedSafetyError(
+                "Existing demo workforce policy has no seed-date marker. Use a fresh disposable tenant database."
+            )
+        try:
+            today = date.fromisoformat(seeded_date)
+        except (TypeError, ValueError) as exc:
+            raise DemoSeedSafetyError(
+                "Existing demo workforce policy has an invalid seed-date marker. Use a fresh disposable tenant database."
+            ) from exc
 
     employees, users, branches = _seed_accounts_and_employees(db, tenant, today)
     _seed_payroll_basics(db, today, employees, tenant)
