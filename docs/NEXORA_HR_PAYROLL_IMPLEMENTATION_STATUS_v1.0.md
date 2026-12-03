@@ -531,3 +531,42 @@ The roadmap is a proposed implementation sequence, not evidence that these featu
 
 | 1.29 | 27 November 2026 | Adds finalization source fingerprint recheck; stale attendance, roster, summary, anomaly, calendar or OT inputs require supersession and re-preparation. Regression test added; latest CI pending. |
 \n| 1.30 | 27 November 2026 | P0.1-10 latest CI verification confirmed green; business acceptance remains pending. Starts P0.1-11 with bounded employee-scope roster read API, tenant roster-read grants, HR Attendance & Shifts workspace tabs for roster, summaries/raw events, anomalies, corrections, reports and shift/assignment management, plus browser smoke coverage. CI/acceptance pending. |\n\n| 1.31 | 27 November 2026 | Adds employee self-service roster API and route, own attendance summary/correction view and correction request/resubmission form; browser smoke added. P0.1-11 CI and acceptance pending. |\n
+
+
+## P1.1 — Employee Onboarding implementation addendum (3 December 2026)
+
+**Status: In development — first bounded slice implemented; CI and owner acceptance pending.**
+
+The roadmap's next HR lifecycle package is P1.1 Employee Onboarding. Implementation is being carried on the existing `docs/hr-phase-2-implementation-status` integration branch; no new branch was created and PR #27 remains open/unmerged.
+
+### Implemented in this slice
+
+- Added onboarding case and checklist persistence models:
+  - `backend/app/modules/hr/onboarding_models.py`
+  - Tenant migration `hr_onboarding_029`, after `p0_hr_roster_ui_read_028`.
+  - One onboarding case per existing employee; task/document checklist entries have required/optional, pending/completed/waived status and evidence reference / waiver reason fields.
+- Added API schemas and router:
+  - `backend/app/modules/hr/onboarding_schemas.py`
+  - `backend/app/api/routes/hr_onboarding.py`
+  - Create/list/detail, checklist add/update, submit/resubmit, approve, return and cancel actions.
+- Seeded exact Admin/HR grants for `hr.employee_onboarding` read/create/update/submit/approve/return/cancel. Employee read/update data scope is also enforced on onboarding operations.
+- Approval requires a distinct reviewer; the requester cannot approve their own request. Approval creates the effective-dated `EmployeeOrgAssignment` from the employee master joining date and synchronizes current Employee department/designation in the same transaction. Overlapping placement is rejected; no employee/login account is provisioned.
+- Added the Onboarding tab and checklist workspace to the existing HR frontend.
+- Added backend regression coverage for lifecycle, required checklists, document evidence references, waiver/return/cancel reasons, self-approval denial, placement overlap, exact grants, tenant-database separation, and branch-scope restrictions.
+
+### Explicit limitations
+
+- This implementation stores a document evidence reference only; binary upload, retention and secure document access remain part of the shared Document Management/P1.2 work.
+- The repository still lacks a reusable tenant-configurable Core workflow engine. This slice uses explicit Admin/HR approval grants and requester/reviewer separation; it does not claim configurable approver routing, delegation or escalation.
+- P1.1 is not complete until the current CI cycle passes, browser acceptance and owner review are performed, and the configurable workflow dependency is addressed or explicitly accepted as a bounded release limitation.
+
+### Verification record
+
+- First suite run found a test setup defect: the placement-overlap test submitted a case without completing its required starter checklist. The API correctly returned HTTP 409. The test now completes the required checklist before testing the overlap guard.
+- A further scope review found and fixed a potential branch-scope escalation: an employee being visible in the user's current branch is not sufficient to authorize an onboarding placement into another branch. The proposed department/branch/manager context is now checked against the actor's configured employee data scope; list filtering uses the onboarding placement scope.
+- Latest code commit when this addendum was written: `d484e79c72547800680aa3682e153615d0864d9e`.
+- Verification runs for that code commit are queued. Do not mark P1.1 CI-verified until backend, tenant isolation, PostgreSQL migration/provisioning, frontend build and browser acceptance complete successfully.
+
+| Version | Date | Change |
+|---|---|---|
+| 1.32 | 3 December 2026 | Adds P1.1 employee onboarding specification and first implementation slice: case/checklist model, migration 029, scoped APIs, HR workspace tab and lifecycle/security regression tests. CI and owner acceptance pending. |
