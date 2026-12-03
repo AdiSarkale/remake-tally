@@ -832,6 +832,8 @@ export interface EmployeeOut {
   employee_type: EmployeeType;
   department: string;
   designation: string;
+  joining_date?: string | null;
+  end_date?: string | null;
   active: boolean;
 }
 export interface EmployeeSkillOut {
