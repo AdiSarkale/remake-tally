@@ -40,11 +40,11 @@ def test_two_hr_demo_tenants_have_isolated_complete_repeatable_data():
             db = sessions[index]
             prefix = TENANTS[index]["prefix"]
 
-            assert result["employees"] == 12
-            assert result["users"] == 15  # 12 employee logins + Admin + HR + Finance
+            assert result["employees"] == 15  # 11 active staff + 4 onboarding candidates
+            assert result["users"] == 14  # 11 employee logins + Admin + HR + Finance
             assert result["branches"] == 2
             assert result["shift_types"] == 4
-            assert result["roster_entries"] >= 12
+            assert result["roster_entries"] >= 11
             assert result["attendance_events"] >= 24
             assert result["attendance_anomalies"] >= 3
             assert result["correction_requests"] == 4
@@ -54,9 +54,14 @@ def test_two_hr_demo_tenants_have_isolated_complete_repeatable_data():
             assert db.query(models.Employee).filter(
                 ~models.Employee.emp_code.like(f"{prefix}-%")
             ).count() == 0
-            assert db.query(models.EmployeeUserLink).count() == 12
-            assert db.query(models.EmployeeSalaryProfile).count() == 12
-            assert db.query(models.HRLeaveBalance).count() == 36
+            assert db.query(models.EmployeeUserLink).count() == 11
+            assert db.query(models.EmployeeSalaryProfile).count() == 12  # 11 staff + 1 completed onboarding
+            assert db.query(models.HRLeaveBalance).count() == 33
+            assert db.query(models.HROnboardingCase).count() == 4
+            assert {
+                row.status for row in db.query(models.HROnboardingCase).all()
+            } == {"in_progress", "pending_approval", "returned", "completed"}
+            assert db.query(models.HROnboardingChecklistItem).count() == 15
             assert db.query(models.HRPayrollRun).count() == 0
 
             assert {
@@ -103,8 +108,8 @@ def test_two_hr_demo_tenants_have_isolated_complete_repeatable_data():
                 "leave_requests": db.query(models.HRLeaveRequest).count(),
             }
             assert after == before
-            assert again["employees"] == 12
-            assert again["users"] == 15
+            assert again["employees"] == 15
+            assert again["users"] == 14
 
         # Same usernames exist in separate tenant databases, but identity rows
         # and employee IDs must never be shared between those databases.
