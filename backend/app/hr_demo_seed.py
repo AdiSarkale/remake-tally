@@ -1,4 +1,4 @@
-"""Seed two isolated Nexora HR demo tenants with repeatable P0.1 scenarios.
+"""Seed two isolated Nexora HR demo tenants with repeatable P0.1 and P1.1 scenarios.
 
 This is deliberately separate from app.seed. It never resets ERP transactions.
 Tenant database URLs are resolved from secret references:
