@@ -209,6 +209,17 @@ def test_onboarding_rejects_duplicate_case_self_manager_and_placement_overlap(db
     assert invalid_manager.value.status_code == 422
 
     created = hr_onboarding.create_onboarding(payload, db, admin)
+    for item in created["checklist_items"]:
+        hr_onboarding.update_checklist_item(
+            created["id"],
+            item["id"],
+            OnboardingChecklistItemUpdate(
+                status="completed",
+                evidence_reference="onboarding-test/" + item["title"] if item["category"] == "document" else "",
+            ),
+            db,
+            admin,
+        )
     hr_onboarding.submit_onboarding(created["id"], db, admin)
     db.add(models.EmployeeOrgAssignment(
         employee_id=employee.id, department="Old Department",
