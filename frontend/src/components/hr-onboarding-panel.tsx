@@ -52,6 +52,10 @@ export function HrOnboardingPanel({ canManage }: { canManage: boolean }) {
       ]);
       setCases(caseRows);
       setBranches(branchRows);
+      setForm((current) => ({
+        ...current,
+        branch_id: current.branch_id || (branchRows.length === 1 ? branchRows[0].id : ""),
+      }));
       setSelectedId((current) => current && caseRows.some((row) => row.id === current) ? current : caseRows[0]?.id ?? "");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not load onboarding records");
