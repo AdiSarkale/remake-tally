@@ -6,6 +6,8 @@
 **Integration branch:** `docs/hr-phase-2-implementation-status`  
 **Purpose:** Provide two isolated synthetic tenants for P0.1 HR/Payroll testing, UI demonstrations and owner acceptance.
 
+**Login and verification reference:** Use the companion [Nexora HR Demo Login and Database Verification Reference](NEXORA_HR_DEMO_LOGIN_AND_DATABASE_REFERENCE_v1.0.md) for the exact account roster, employee mappings, expected per-tenant counts and read-only PostgreSQL verification queries.
+
 ## 1. Dataset overview
 
 The dedicated command `app.hr_demo_seed` provisions two tenant records and seeds each tenant's own database. It is separate from the generic ERP seeder at `app.seed`; it does not call the ERP `--reset-demo` workflow.
