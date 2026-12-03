@@ -310,7 +310,16 @@ def test_postgres_company_provisioning_and_fleet_migration():
                     }
                 assert ("Admin", "employee_onboarding", "create", "tenant") in onboarding_grants
                 assert ("HR", "employee_onboarding", "approve", "tenant") in onboarding_grants
-                assert ("HR", "branches", "read", "tenant") in onboarding_grants
+                with engine.connect() as connection:
+                    branch_grants = {
+                        (row[0], row[1], row[2], row[3])
+                        for row in connection.execute(text(
+                            "SELECT role, feature, action, data_scope "
+                            "FROM role_permission_grants "
+                            "WHERE module = 'hr' AND feature = 'branches'"
+                        ))
+                    }
+                assert ("HR", "branches", "read", "tenant") in branch_grants
                 with engine.connect() as connection:
                     anomaly_grants = {
                         (row[0], row[1], row[2], row[3])
