@@ -85,7 +85,9 @@ def test_tenant_hr_migration_chain_has_single_latest_head():
     config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
     script = ScriptDirectory.from_config(config)
 
-    assert script.get_heads() == ["hr_onboarding_029"]
+    assert script.get_heads() == ["core_org_foundation_030"]
+    assert script.get_revision("core_org_foundation_030").down_revision == "hr_onboarding_029"
+    assert script.get_revision("hr_onboarding_029").down_revision == "p0_hr_roster_ui_read_028"
     assert script.get_revision("hr_onboarding_029").down_revision == "p0_hr_roster_ui_read_028"
     assert script.get_revision("p0_hr_overtime_core_approval_025").down_revision == "p0_hr_overtime_workflow_024"
     assert script.get_revision("p0_hr_payroll_snap_026").down_revision == "p0_hr_overtime_core_approval_025"
@@ -274,6 +276,149 @@ def test_employee_scope_resolution_uses_assignment_effective_on_requested_work_d
 
         assert historical_ids == {actor.id, target.id}
         assert current_ids == {actor.id}
+    finally:
+        db.close()
+        engine.dispose()
+
+
+
+def test_core_organization_hierarchy_reuses_branch_and_preserves_employee_assignment_history():
+    from datetime import date
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from app.api.routes import organization as org
+
+    engine = create_engine("sqlite:///:memory:")
+    models.Base.metadata.create_all(engine)
+    db = Session(engine)
+    actor = SimpleNamespace(username="org-admin")
+    try:
+        # The Core branch endpoint must extend the existing HRBranch identity.
+        branch = org.create_branch(
+            org.BranchIn(code="PUN", name="Pune", address="Pune, Maharashtra"),
+            db, actor,
+        )
+        assert db.query(models.HRBranch).count() == 1
+        branch_id = branch["id"]
+
+        department = org.create_department(
+            org.DepartmentIn(branch_id=branch_id, code="OPS", name="Operations"),
+            db, actor,
+        )
+        location = org.create_location(
+            org.LocationIn(
+                department_id=department["id"], code="PLANT-1",
+                name="Pune Plant", address="Industrial Area",
+            ),
+            db, actor,
+        )
+
+        employee = models.Employee(
+            id="org-history-employee", emp_code="ORG001", name="Existing employee",
+            department="Operations",
+        )
+        db.add(employee)
+        db.flush()
+        assignment = models.EmployeeOrgAssignment(
+            employee_id=employee.id, branch_id=branch_id,
+            department_id=department["id"], location_id=location.id,
+            department="Operations", valid_from=date(2025, 1, 1),
+            created_by="legacy-import",
+        )
+        db.add(assignment)
+        db.commit()
+        assignment_id = assignment.id
+
+        # Updating branch metadata cannot replace the branch row or rewrite
+        # the employee's effective-dated organizational assignment.
+        org.update_branch(
+            branch_id,
+            org.BranchIn(
+                code="PUN", name="Pune Main", address="Updated address",
+                timezone="Asia/Kolkata", active=True,
+            ),
+            db, actor,
+        )
+        db.expire_all()
+        persisted = db.get(models.EmployeeOrgAssignment, assignment_id)
+        assert db.get(models.HRBranch, branch_id).id == branch_id
+        assert persisted.branch_id == branch_id
+        assert persisted.department_id == department["id"]
+        assert persisted.location_id == location.id
+        assert persisted.valid_from == date(2025, 1, 1)
+
+        tree = org.get_organization_tree(False, db, actor)
+        assert len(tree) == 1
+        assert tree[0]["id"] == branch_id
+        assert tree[0]["departments"][0]["id"] == department["id"]
+        assert tree[0]["departments"][0]["locations"][0]["id"] == location.id
+
+        with pytest.raises(HTTPException) as duplicate_branch:
+            org.create_branch(
+                org.BranchIn(code="PUN", name="Duplicate"),
+                db, actor,
+            )
+        assert duplicate_branch.value.status_code == 409
+
+        with pytest.raises(HTTPException) as duplicate_department:
+            org.create_department(
+                org.DepartmentIn(branch_id=branch_id, code="OPS", name="Another name"),
+                db, actor,
+            )
+        assert duplicate_department.value.status_code == 409
+
+        with pytest.raises(HTTPException) as duplicate_location:
+            org.create_location(
+                org.LocationIn(
+                    department_id=department["id"], code="PLANT-1",
+                    name="Another location",
+                ),
+                db, actor,
+            )
+        assert duplicate_location.value.status_code == 409
+    finally:
+        db.close()
+        engine.dispose()
+
+
+def test_core_organization_rejects_unknown_timezone_and_inactive_parent():
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from app.api.routes import organization as org
+
+    engine = create_engine("sqlite:///:memory:")
+    models.Base.metadata.create_all(engine)
+    db = Session(engine)
+    actor = SimpleNamespace(username="org-admin")
+    try:
+        with pytest.raises(HTTPException) as bad_timezone:
+            org.create_branch(
+                org.BranchIn(code="BAD", name="Bad timezone", timezone="Mars/Olympus"),
+                db, actor,
+            )
+        assert bad_timezone.value.status_code == 422
+
+        inactive = models.HRBranch(
+            code="OFF", name="Inactive branch", active=False,
+        )
+        db.add(inactive)
+        db.commit()
+        with pytest.raises(HTTPException) as inactive_parent:
+            org.create_department(
+                org.DepartmentIn(
+                    branch_id=inactive.id, code="OPS", name="Operations",
+                ),
+                db, actor,
+            )
+        assert inactive_parent.value.status_code == 422
     finally:
         db.close()
         engine.dispose()
