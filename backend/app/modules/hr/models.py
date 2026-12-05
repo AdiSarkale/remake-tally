@@ -91,6 +91,8 @@ class EmployeeOrgAssignment(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     employee_id: Mapped[str] = mapped_column(ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True)
     branch_id: Mapped[str | None] = mapped_column(ForeignKey("hr_branches.id"), nullable=True, index=True)
+    department_id: Mapped[str | None] = mapped_column(ForeignKey("organization_departments.id", ondelete="RESTRICT"), nullable=True, index=True)
+    location_id: Mapped[str | None] = mapped_column(ForeignKey("organization_locations.id", ondelete="RESTRICT"), nullable=True, index=True)
     manager_employee_id: Mapped[str | None] = mapped_column(ForeignKey("employees.id"), nullable=True, index=True)
     department: Mapped[str] = mapped_column(String(120), default="", nullable=False)
     valid_from: Mapped[date] = mapped_column(Date, nullable=False, index=True)

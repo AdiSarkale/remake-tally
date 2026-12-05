@@ -492,9 +492,17 @@ def approve_onboarding(
     if row.submitted_by == user.username:
         raise HTTPException(403, "The onboarding requester cannot approve their own submission")
     employee, _branch, _manager = _validate_placement(db, row)
+    department_record = None
+    if row.branch_id:
+        department_record = db.query(models.OrganizationDepartment).filter(
+            models.OrganizationDepartment.branch_id == row.branch_id,
+            models.OrganizationDepartment.name.ilike(row.department),
+            models.OrganizationDepartment.active.is_(True),
+        ).first()
     placement = models.EmployeeOrgAssignment(
         employee_id=employee.id,
         branch_id=row.branch_id,
+        department_id=department_record.id if department_record else None,
         manager_employee_id=row.manager_employee_id,
         department=row.department,
         valid_from=row.joining_date,

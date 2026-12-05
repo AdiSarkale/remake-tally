@@ -94,3 +94,37 @@ class CompanySettings(Base):
     address: Mapped[str | None] = mapped_column(Text, nullable=True)
     invoice_prefix: Mapped[str] = mapped_column(String(16), default="INV")
     financial_year: Mapped[str] = mapped_column(String(16), default="2026-2027")
+
+
+class OrganizationDepartment(Base):
+    """Tenant-local department belonging to an existing HR branch."""
+
+    __tablename__ = "organization_departments"
+    __table_args__ = (
+        UniqueConstraint("branch_id", "code", name="uq_org_department_branch_code"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    branch_id: Mapped[str] = mapped_column(ForeignKey("hr_branches.id", ondelete="RESTRICT"), nullable=False, index=True)
+    code: Mapped[str] = mapped_column(String(32), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class OrganizationLocation(Base):
+    """Tenant-local location nested under a department."""
+
+    __tablename__ = "organization_locations"
+    __table_args__ = (
+        UniqueConstraint("department_id", "code", name="uq_org_location_department_code"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    department_id: Mapped[str] = mapped_column(ForeignKey("organization_departments.id", ondelete="RESTRICT"), nullable=False, index=True)
+    code: Mapped[str] = mapped_column(String(32), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    address: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    timezone: Mapped[str] = mapped_column(String(64), default="Asia/Kolkata", nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
